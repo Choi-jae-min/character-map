@@ -5,6 +5,11 @@
 - `backend/` : Spring Boot 4 (Java 17+, Gradle, H2 파일 DB)
 - `frontend/` : React 19 + Vite + TypeScript, 관계도는 [React Flow](https://reactflow.dev), 자동 배치는 d3-force
 
+## 문서
+
+- [디자인 규칙](docs/DESIGN.md): 색, 글꼴, 인물 카드, 관계선
+- [운영 정책](docs/POLICY.md): 크롤링 안 함, 직접 입력, 본문 저장 안 함
+
 ## 실행 방법
 
 필요한 것: **Java 17 이상**, **Node.js 20 이상**
