@@ -3,8 +3,13 @@ import type { Mode } from '../palette'
 import type { WorkDetail } from '../types'
 import { ChevronIcon, DownloadIcon, MoonIcon, SunIcon } from './icons'
 
+export type WorkSummary = { id: number; title: string }
+
 interface Props {
   work: WorkDetail | null
+  works: WorkSummary[]
+  onOpenWork: (id: number) => void
+  onNewWork: (title: string) => void
   snapId: number | null
   snapName: string
   saveText: string
@@ -24,14 +29,17 @@ export function Header(p: Props) {
     <header>
       <h1>등장인물 관계도</h1>
       {p.work && (
-        <input
-          className="work-title"
-          defaultValue={p.work.title}
-          key={p.work.id}
-          aria-label="작품 이름"
-          onBlur={(e) => p.onRenameWork(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
+        <div className="work">
+          <input
+            className="work-title"
+            defaultValue={p.work.title}
+            key={`${p.work.id}:${p.work.title}`}
+            aria-label="작품 이름"
+            onBlur={(e) => p.onRenameWork(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          <WorkPicker {...p} work={p.work} />
+        </div>
       )}
       {p.work && p.snapId !== null && <SnapshotPicker {...p} work={p.work} snapId={p.snapId} />}
       <span className={`save${p.saveError ? ' error' : ''}`} role="status">
@@ -56,9 +64,9 @@ export function Header(p: Props) {
   )
 }
 
-function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
+/** 펼친 메뉴를 바깥 누르기·Esc로 닫는다. */
+function useMenu() {
   const [open, setOpen] = useState(false)
-  const [newName, setNewName] = useState('')
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -71,6 +79,63 @@ function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
       document.removeEventListener('keydown', esc)
     }
   }, [open])
+  return { open, setOpen, box }
+}
+
+/** 작품 바꾸기·새 작품 만들기. 시점 메뉴와 같은 모양으로 작품 이름 옆에 붙는다. */
+function WorkPicker(p: Props & { work: WorkDetail }) {
+  const { open, setOpen, box } = useMenu()
+  const [title, setTitle] = useState('')
+  const create = (e: FormEvent) => {
+    e.preventDefault()
+    if (!title.trim()) return
+    p.onNewWork(title.trim())
+    setTitle('')
+    setOpen(false)
+  }
+  return (
+    <div className="snap" ref={box}>
+      <button
+        type="button"
+        className="work-switch"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label="작품 바꾸기"
+        title="작품 바꾸기"
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronIcon />
+      </button>
+      {open && (
+        <div className="snap-menu">
+          <span className="mute small">작품 {p.works.length}개</span>
+          <ul>
+            {p.works.map((w) => (
+              <li key={w.id}>
+                <button type="button" aria-current={w.id === p.work.id} onClick={() => (p.onOpenWork(w.id), setOpen(false))}>
+                  {w.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={create} className="field">
+            <label>
+              <span className="mute small">새 작품 (빈 관계도로 시작해요)</span>
+              <input placeholder="작품 이름" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <button type="submit" className="primary" disabled={!title.trim()}>
+              새 작품 만들기
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
+  const { open, setOpen, box } = useMenu()
+  const [newName, setNewName] = useState('')
   const create = (e: FormEvent) => {
     e.preventDefault()
     if (!newName.trim()) return

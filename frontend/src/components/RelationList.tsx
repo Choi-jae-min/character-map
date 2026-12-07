@@ -11,7 +11,8 @@ interface Props {
   snapName: string
   mode: Mode
   colorAll: boolean
-  dimRow: (i: number) => boolean
+  /** 흐리게 보일 정도: 'dim'(소속·인물), 'soft'(다른 선 강조 중), ''(그대로) */
+  dimRow: (i: number) => '' | 'dim' | 'soft'
   hover: number | null
   onHover: (i: number | null) => void
   onAdd: (r: { a: string; b: string; kind: Direction; label: string }) => void
@@ -109,7 +110,7 @@ export function RelationList(p: Props) {
           ) : (
             <li
               key={i}
-              className={`${p.dimRow(i) ? 'dim' : ''}${p.hover === i ? ' hot' : ''}`}
+              className={`${p.dimRow(i)}${p.hover === i ? ' hot' : ''}`}
               onMouseEnter={() => p.onHover(i)}
               onMouseLeave={() => p.onHover(null)}
             >

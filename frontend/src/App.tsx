@@ -10,7 +10,7 @@ import { useTheme } from './theme'
 import { exportPng } from './exportImage'
 import type { Affiliation, Card, Direction, Point, Relation, SnapshotDetail, WorkDetail } from './types'
 import { RelationMap } from './components/RelationMap'
-import { Header } from './components/Header'
+import { Header, type WorkSummary } from './components/Header'
 import { PersonPanel } from './components/PersonPanel'
 import { AffiliationSection } from './components/AffiliationSection'
 import { RelationList } from './components/RelationList'
@@ -20,6 +20,7 @@ import { CloseIcon } from './components/icons'
 
 type SaveState = 'saved' | 'saving' | 'error'
 const COLOR_ALL_KEY = 'character-map:color-all'
+const WORK_KEY = 'character-map:work' // 마지막으로 연 작품
 
 const emptyCard = (name: string): Card => ({
   name,
@@ -52,6 +53,7 @@ async function shrink(file: File): Promise<Blob> {
 export default function App() {
   const [mode, toggleTheme] = useTheme()
   const [work, setWork] = useState<WorkDetail | null>(null)
+  const [works, setWorks] = useState<WorkSummary[]>([])
   const [snap, setSnap] = useState<{ id: number; name: string } | null>(null)
   const [relations, setRelations] = useState<Relation[]>([])
   const [cards, setCards] = useState<Record<string, Card>>({})
@@ -116,20 +118,30 @@ export default function App() {
     [],
   )
 
-  // 처음 열 때: 첫 작품의 마지막 시점을 불러온다
+  // 작품을 열면 그 작품의 마지막 시점을 보여준다
+  const openWork = useCallback(
+    async (w: WorkDetail) => {
+      setWork(w)
+      localStorage.setItem(WORK_KEY, String(w.id))
+      await applySnapshot(await api.snapshot(w.snapshots[w.snapshots.length - 1].id))
+    },
+    [applySnapshot],
+  )
+
+  // 처음 열 때: 마지막으로 연 작품(없으면 첫 작품)
   useEffect(() => {
     ;(async () => {
       try {
-        const works = await api.works()
-        if (works.length === 0) return
-        const w = await api.work(works[0].id)
-        setWork(w)
-        await applySnapshot(await api.snapshot(w.snapshots[w.snapshots.length - 1].id))
+        const list = await api.works()
+        setWorks(list)
+        if (list.length === 0) return
+        const last = Number(localStorage.getItem(WORK_KEY))
+        await openWork(await api.work((list.find((w) => w.id === last) ?? list[0]).id))
       } catch {
         setLoadError('서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.')
       }
     })()
-  }, [applySnapshot])
+  }, [openWork])
 
   // 인물 순서: 카드에 있는 순서, 관계에만 나온 인물은 뒤에
   const names = useMemo(() => {
@@ -323,7 +335,19 @@ export default function App() {
   const renameWork = (title: string) => {
     if (!work || !title.trim() || title.trim() === work.title) return
     setWork({ ...work, title: title.trim() })
+    setWorks((ws) => ws.map((w) => (w.id === work.id ? { ...w, title: title.trim() } : w)))
     track(api.renameWork(work.id, title.trim()))
+  }
+  const switchWork = async (id: number) => {
+    if (work?.id === id) return
+    const w = await track(api.work(id))
+    if (w) await openWork(w)
+  }
+  const newWork = async (title: string) => {
+    const w = await track(api.createWork(title))
+    if (!w) return
+    setWorks((ws) => [...ws, { id: w.id, title: w.title }])
+    await openWork(w)
   }
   const switchSnapshot = async (id: number) => {
     if (snap?.id === id) return
@@ -366,6 +390,9 @@ export default function App() {
     <div className="app">
       <Header
         work={work}
+        works={works}
+        onOpenWork={switchWork}
+        onNewWork={newWork}
         snapId={snap?.id ?? null}
         snapName={snap?.name ?? ''}
         saveText={saveText}
@@ -498,7 +525,12 @@ export default function App() {
           snapName={snap?.name ?? ''}
           mode={mode}
           colorAll={colorAll}
-          dimRow={(i) => relDim(relations[i], i, { ...focus, hover: null }, null)}
+          dimRow={(i) =>
+            // 선 강조 중이면 나머지 줄은 조금만(0.45), 소속 강조·인물 선택이면 더(0.35) 흐리게 (시안 Main rows.op)
+            hover !== null
+              ? relDim(relations[i], i, focus, null) ? 'soft' : ''
+              : relDim(relations[i], i, { ...focus, hover: null }, null) ? 'dim' : ''
+          }
           hover={hover}
           onHover={setHover}
           onAdd={addRelation}
