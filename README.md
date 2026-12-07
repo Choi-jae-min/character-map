@@ -2,7 +2,7 @@
 
 웹소설 인물과 관계를 한 줄씩 적으면 관계도를 그려 주는 프로그램이에요.
 
-- `backend/` : Spring Boot 4 (Java 17+, Gradle, H2 파일 DB)
+- `backend/` : Spring Boot 4 (Java 17+, Gradle). 내 컴퓨터에선 H2 파일 DB, dev·운영 서버에선 PostgreSQL
 - `frontend/` : React 19 + Vite + TypeScript, 관계도는 [React Flow](https://reactflow.dev), 자동 배치는 d3-force
 
 ## 문서
@@ -30,6 +30,25 @@
    npm run dev
    ```
 3. 브라우저에서 http://localhost:5173 을 열어요.
+
+## DB와 환경
+
+| 환경 | 켜는 법 | DB |
+|---|---|---|
+| 내 컴퓨터 (기본) | `./gradlew bootRun` | H2 파일 (`backend/data/`), 설치할 것 없음 |
+| dev 서버 (develop 브랜치) | `SPRING_PROFILES_ACTIVE=dev` | PostgreSQL |
+| 운영 서버 (main 브랜치) | `SPRING_PROFILES_ACTIVE=prod` | PostgreSQL |
+
+dev·운영은 접속 정보를 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 받아요. 비밀번호는 저장소에 적지 않아요.
+
+내 컴퓨터에서도 Postgres로 켜 보고 싶으면 Docker로 띄울 수 있어요.
+```
+docker compose up -d
+cd backend
+SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap \
+  DB_USERNAME=charactermap DB_PASSWORD=charactermap ./gradlew bootRun
+```
+표는 처음 켤 때 자동으로 만들어져요. 사진은 Postgres에선 `bytea` 칸에 들어가요.
 
 ## 쓰는 법
 

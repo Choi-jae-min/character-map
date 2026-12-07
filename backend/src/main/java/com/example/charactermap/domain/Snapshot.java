@@ -1,6 +1,8 @@
 package com.example.charactermap.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,8 +24,8 @@ public class Snapshot {
 
     private int sortOrder;
 
-    @Lob
-    @Column(columnDefinition = "CLOB")
+    // H2에선 긴 문자열, Postgres에선 text로 만들어진다.
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     private String relationsText = "";
 
     @OneToMany(mappedBy = "snapshot", cascade = CascadeType.ALL, orphanRemoval = true)
