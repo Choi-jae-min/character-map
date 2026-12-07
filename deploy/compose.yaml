@@ -1,0 +1,72 @@
+# EC2 서버에서 쓰는 구성. 서버의 /srv/character-map 에 이 폴더가 그대로 복사된다.
+# 직접 손으로 켤 일은 거의 없고, GitHub Actions가 deploy.sh 로 켠다.
+#
+#   postgres     : DB 하나에 charactermap_dev / charactermap_prod 데이터베이스를 따로 둔다
+#   backend-dev  : develop 브랜치 이미지
+#   backend-prod : main 브랜치 이미지 (로그인 기능이 들어간 뒤에 켠다)
+#   caddy        : HTTPS 인증서 자동 발급 + 주소별로 dev/prod에 넘기기 + dev 비밀번호 잠금
+#
+# 비밀번호는 deploy.sh가 Parameter Store에서 읽어 env/*.env 파일로 만든다 (저장소에는 없음).
+# 주소(DEV_HOST, PROD_HOST)는 deploy.sh가 만드는 .env 파일에서 읽는다.
+name: character-map
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: env/shared.env
+    environment:
+      POSTGRES_USER: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  backend-dev:
+    image: ghcr.io/choi-jae-min/character-map-backend:develop
+    restart: unless-stopped
+    env_file: env/dev.env
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/charactermap_dev
+      DB_USERNAME: cm_dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 640m
+
+  backend-prod:
+    image: ghcr.io/choi-jae-min/character-map-backend:main
+    restart: unless-stopped
+    profiles: ["prod"]
+    env_file: env/prod.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/charactermap_prod
+      DB_USERNAME: cm_prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 640m
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DEV_HOST: ${DEV_HOST}
+      PROD_HOST: ${PROD_HOST:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./env/caddy:/etc/caddy/generated:ro
+      - caddy_data:/data
+    mem_limit: 128m
+
+volumes:
+  pgdata:
+  caddy_data:
