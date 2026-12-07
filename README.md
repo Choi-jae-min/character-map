@@ -31,46 +31,69 @@
    ```
 3. 브라우저에서 http://localhost:5173 을 열어요.
 
-## 입력 형식
+## 쓰는 법
 
-| 적는 법 | 뜻 |
-|---|---|
-| `카엘 → 이서하 : 짝사랑` | 카엘이 이서하를 짝사랑 (화살표 한쪽) |
-| `이서하 ↔ 이도윤 : 남매` | 서로 같은 관계 (화살표 양쪽) |
-| `A - B : 소꿉친구` | 방향 없음 |
-| `A → B : 스승 [적]` | 색을 직접 지정: [동료] [적] [연인] [가족] [기타] |
-| `레아` | 관계 없는 인물만 추가 |
+- 오른쪽 **관계 목록** 위 칸에 인물 A, 방향(→ ↔ –), 인물 B, 관계를 적고 "추가". 인물 A만 적으면 관계 없는 인물로 들어가요.
+- 각 줄의 **별**을 누르면 주요 관계가 되어 고른 색으로 그려져요. 별표가 없는 관계는 진회색, 끝난 관계는 연회색이에요.
+- 줄 앞 **색 점**을 누르면 색 견본 8개와 "직접 고르기"가 나와요. 색은 시점마다 따로 저장돼요.
+- **수정**에서 이름·방향·관계와 상태(모두 앎 / 비밀 / 끝남)를 바꿔요. 비밀은 점선, 끝남은 연회색 선이에요.
+- **글로 한꺼번에 입력**: 여러 줄을 붙여넣어 목록을 통째로 바꿔요.
+
+  | 적는 법 | 뜻 |
+  |---|---|
+  | `카엘 → 이서하 : 짝사랑` | 카엘이 이서하를 짝사랑 (화살표 한쪽) |
+  | `이서하 ↔ 이도윤 : 남매` | 서로 같은 관계 (화살표 양쪽) |
+  | `A - B : 소꿉친구` | 방향 없음 |
+  | `A → B : 비밀 연인 [비밀]` | 숨긴 관계 (점선) |
+  | `A → B : 스승 [끝남]` | 끝난 관계 (연회색) |
+  | `레아` | 관계 없는 인물만 추가 |
+
+- 인물 카드를 누르면 오른쪽에 사진 올리기, 주요 인물 표시/해제, 소속, 뱃지, 설명이 나와요.
+- **소속**을 누르면 그 소속 인물과 그들끼리의 관계만 진하게 보여요.
+- 머리줄의 "○○ 기준"을 누르면 시점을 바꾸거나, 지금 시점을 복사해서 새 시점을 만들어요.
+- "이미지로 저장"은 지금 시점의 관계도를 늘 밝은 모드 PNG로 저장해요.
+
+예전 버전에서 쓰던 관계 글(`relationsText`)은 화면을 처음 열 때 한 줄씩 저장으로 자동으로 옮겨요. 예전 색 표시(`[적]` 등)는 지워져요.
 
 ## 구조
 
 ```
 backend/src/main/java/com/example/charactermap
-├── domain/   Work(작품) → Snapshot(시점) → CharacterCard(인물 카드: 위치, 설명, 뱃지)
-├── service/  MapService (저장·조회), SampleData (예시 데이터)
+├── domain/   Work(작품, 소속 목록) → Snapshot(시점) → RelationLine(관계 한 줄: 색·별표·상태)
+│                                              → CharacterCard(인물 카드: 위치, 설명, 뱃지, 소속, 주요 인물, 사진)
+├── service/  MapService (저장·조회·시점 복사), SampleData (예시 데이터)
 └── web/      MapController (REST API), Dtos
 
 frontend/src
-├── parse.ts          입력 글을 인물·관계로 해석
-├── categories.ts     관계 종류와 색, 자동 분류 단어
+├── palette.ts        관계 색 견본 8개(색 이름으로 저장), 주요 관계만 색 규칙, 대비 검사
+├── theme.ts          다크 모드 (기기 설정 → 사용자가 고른 값 기억)
+├── geometry.ts       관계선 모양: 휘기, 카드 돌아가기, 3개 이상 합치기, 이름표 비키기
+├── look.ts           선 색·굵기·흐림 (선 강조 > 소속 강조 > 인물 선택)
+├── parse.ts          "글로 한꺼번에 입력" 해석
 ├── layout.ts         새 인물 자동 배치 (d3-force)
+├── exportImage.tsx   이미지로 저장 (밝은 모드 PNG)
 ├── api.ts            서버 호출
-└── components/       RelationMap, PersonNode(인물 카드), RelationEdge(관계선), Sidebar
+└── components/       RelationMap, PersonCard/PersonNode, LineEdge, RelationList, PersonPanel, AffiliationSection, Header
 ```
 
 ## API
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | /api/works | 작품 목록 |
-| POST | /api/works | 작품 만들기 `{title}` |
-| GET / PATCH | /api/works/{id} | 작품과 시점 목록 / 이름 바꾸기 |
-| GET | /api/snapshots/{id} | 시점의 관계 글과 인물 카드 |
-| PUT | /api/snapshots/{id}/text | 관계 글 저장 |
+| GET / POST | /api/works | 작품 목록 / 만들기 `{title}` |
+| GET / PATCH | /api/works/{id} | 작품(시점·소속 목록) / 이름 바꾸기 |
+| POST | /api/works/{id}/snapshots | 새 시점 `{name, copyFrom}` (copyFrom 시점을 복사) |
+| GET / PATCH | /api/snapshots/{id} | 시점의 관계·인물 카드 / 이름 바꾸기 |
+| PUT | /api/snapshots/{id}/relations | 관계 목록 통째로 저장 |
+| PUT / DELETE | /api/snapshots/{id}/cards | 인물 카드 저장 / 지우기 `?name=` |
 | PUT / DELETE | /api/snapshots/{id}/positions | 카드 위치 저장 / 초기화 |
+| GET / PUT / DELETE | /api/snapshots/{id}/photo?name= | 카드 사진 |
+| POST | /api/works/{id}/affiliations | 소속 만들기 (같은 이름이 있으면 그걸 돌려줌) |
+| PATCH / DELETE | /api/affiliations/{id} | 소속 이름 바꾸기 / 지우기 (모든 시점에 반영) |
 
 ## 진행 단계
 
 1. 입력하면 자동으로 그려지는 관계도 ✅
-2. 인물 카드·뱃지 직접 수정
-3. 작품별 시점 관계도 (시즌 1 기준, 100화 기준 …)
+2. 인물 카드·뱃지 직접 수정 ✅
+3. 작품별 시점 관계도 (시즌 1 기준, 100화 기준 …) ✅ (시점 만들기·바꾸기, 이미지로 저장)
 4. 실제 작품으로 써보고 다듬기

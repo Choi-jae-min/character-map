@@ -1,105 +1,86 @@
-import { useEffect, useMemo } from 'react'
-import {
-  Background,
-  BackgroundVariant,
-  Controls,
-  MarkerType,
-  MiniMap,
-  ReactFlow,
-  useNodesState,
-  useReactFlow,
-} from '@xyflow/react'
-import { CATEGORY_BY_ID } from '../categories'
-import type { Parsed, Point } from '../types'
+import { useEffect, useMemo, type MutableRefObject } from 'react'
+import { ReactFlow, useNodesState, useReactFlow, useStore, type ReactFlowState } from '@xyflow/react'
+import { CARD_H, CARD_W } from '../layout'
+import { layoutLines, type Box } from '../geometry'
+import { buildLooks, type Focus } from '../look'
+import type { Mode } from '../palette'
+import type { Point, Relation } from '../types'
 import { PersonNode, type PersonNodeType } from './PersonNode'
-import { RelationEdge, type RelationEdgeType } from './RelationEdge'
+import { LineEdge, type LineEdgeType } from './LineEdge'
+import type { PersonView } from './PersonCard'
+import { FitIcon } from './icons'
 
 const nodeTypes = { person: PersonNode }
-const edgeTypes = { relation: RelationEdge }
+const edgeTypes = { line: LineEdge }
 
 interface Props {
-  parsed: Parsed
+  people: PersonView[]
   positions: Record<string, Point>
-  selected: string | null
+  relations: Relation[]
+  mode: Mode
+  colorAll: boolean
+  focus: Focus
+  activeAff: number | null
+  onHover: (rel: number | null) => void
   onSelect: (name: string | null) => void
+  onAff: (id: number) => void
   onMove: (name: string, p: Point) => void
   fitKey: number
+  boxesRef: MutableRefObject<Record<string, Box>>
 }
 
-export function RelationMap({ parsed, positions, selected, onSelect, onMove, fitKey }: Props) {
-  const { fitView } = useReactFlow()
+// 카드 실제 크기와 위치를 문자열 하나로 뽑아서, 바뀔 때만 다시 계산한다
+const boxKey = (s: ReactFlowState) => {
+  let out = ''
+  for (const n of s.nodeLookup.values()) {
+    const { x, y } = n.internals.positionAbsolute
+    out += `${n.id}\u0001${Math.round(x)}\u0001${Math.round(y)}\u0001${n.measured.width ?? CARD_W}\u0001${n.measured.height ?? CARD_H}\u0002`
+  }
+  return out
+}
 
-  const degree = useMemo(() => {
-    const d = new Map(parsed.names.map((n) => [n, 0]))
-    for (const r of parsed.relations) {
-      d.set(r.a, (d.get(r.a) ?? 0) + 1)
-      d.set(r.b, (d.get(r.b) ?? 0) + 1)
-    }
-    return d
-  }, [parsed])
+export function RelationMap(props: Props) {
+  const { people, positions, relations, mode, colorAll, focus, activeAff, onHover, onSelect, onAff, onMove, fitKey, boxesRef } = props
+  const { fitView, zoomIn, zoomOut } = useReactFlow()
 
-  const related = useMemo(() => {
-    if (!selected) return null
-    const s = new Set([selected])
-    for (const r of parsed.relations) {
-      if (r.a === selected) s.add(r.b)
-      if (r.b === selected) s.add(r.a)
-    }
-    return s
-  }, [parsed, selected])
-
-  const computedNodes = useMemo<PersonNodeType[]>(() => {
-    const top = Math.max(1, ...degree.values())
-    return parsed.names
-      .filter((n) => positions[n])
-      .map((name) => ({
-        id: name,
-        type: 'person',
-        position: positions[name],
-        data: {
-          name,
-          degree: degree.get(name) ?? 0,
-          main: (degree.get(name) ?? 0) >= Math.max(3, top * 0.6),
-          dim: related !== null && !related.has(name),
-          selected: name === selected,
-        },
-      }))
-  }, [parsed, positions, degree, related, selected])
-
+  const computedNodes = useMemo<PersonNodeType[]>(
+    () =>
+      people
+        .filter((p) => positions[p.name])
+        .map((p) => ({ id: p.name, type: 'person', position: positions[p.name], data: { ...p, activeAff, onAff } })),
+    [people, positions, activeAff, onAff],
+  )
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNodeType>(computedNodes)
   useEffect(() => setNodes(computedNodes), [computedNodes, setNodes])
 
-  const edges = useMemo<RelationEdgeType[]>(() => {
-    const groups = new Map<string, number[]>()
-    parsed.relations.forEach((r, i) => {
-      const key = [r.a, r.b].sort().join('\u0000')
-      groups.set(key, [...(groups.get(key) ?? []), i])
-    })
-    return parsed.relations.map((r, i) => {
-      const group = groups.get([r.a, r.b].sort().join('\u0000'))!
-      const k = group.indexOf(i)
-      const color = CATEGORY_BY_ID[r.cat].color
-      const arrow = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
-      return {
-        id: `e${i}`,
-        source: r.a,
-        target: r.b,
-        type: 'relation',
-        markerEnd: r.kind === 'none' ? undefined : arrow,
-        markerStart: r.kind === 'both' ? arrow : undefined,
-        data: {
-          label: r.label,
-          cat: r.cat,
-          offset: k - (group.length - 1) / 2,
-          flip: r.a > r.b,
-          dim: selected !== null && r.a !== selected && r.b !== selected,
-        },
-      }
-    })
-  }, [parsed, selected])
+  const key = useStore(boxKey)
+  const boxes = useMemo(() => {
+    const b: Record<string, Box> = {}
+    for (const part of key.split('\u0002')) {
+      if (!part) continue
+      const [id, x, y, w, h] = part.split('\u0001')
+      b[id] = { x: +x, y: +y, w: +w, h: +h }
+    }
+    return b
+  }, [key])
+  boxesRef.current = boxes
+
+  const lines = useMemo(() => layoutLines(relations, boxes), [relations, boxes])
+  const edges = useMemo<LineEdgeType[]>(() => {
+    const looks = buildLooks(lines, relations, mode, colorAll, focus)
+    return lines.map((ln, i) => ({
+      id: ln.id,
+      source: ln.a,
+      target: ln.b,
+      type: 'line',
+      selectable: false,
+      focusable: false,
+      data: { ...looks[i], onHover, firstRel: ln.rels[0] },
+    }))
+  }, [lines, relations, mode, colorAll, focus, onHover])
 
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: 0.18, duration: 400 }), 60)
+    const t = setTimeout(() => fitView({ padding: 0.15, duration: 400 }), 80)
     return () => clearTimeout(t)
   }, [fitKey, fitView])
 
@@ -110,18 +91,29 @@ export function RelationMap({ parsed, positions, selected, onSelect, onMove, fit
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
-      onNodeClick={(_, n) => onSelect(n.id === selected ? null : n.id)}
+      onNodeClick={(_, n) => onSelect(n.id)}
       onPaneClick={() => onSelect(null)}
       onNodeDragStop={(_, n) => onMove(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) })}
       nodesConnectable={false}
+      elevateEdgesOnSelect={false}
       minZoom={0.2}
+      maxZoom={2.5}
       fitView
-      fitViewOptions={{ padding: 0.18 }}
-      colorMode="system"
+      fitViewOptions={{ padding: 0.15 }}
+      colorMode={mode}
+      proOptions={{ hideAttribution: true }}
     >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
-      <MiniMap pannable zoomable nodeStrokeWidth={3} />
-      <Controls showInteractive={false} />
+      <div className="zoom" role="group" aria-label="확대·축소">
+        <button type="button" aria-label="확대" onClick={() => zoomIn({ duration: 200 })}>
+          +
+        </button>
+        <button type="button" aria-label="축소" onClick={() => zoomOut({ duration: 200 })}>
+          −
+        </button>
+        <button type="button" aria-label="전체 보기" onClick={() => fitView({ padding: 0.15, duration: 300 })}>
+          <FitIcon />
+        </button>
+      </div>
     </ReactFlow>
   )
 }
