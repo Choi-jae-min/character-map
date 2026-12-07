@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>인물 카드와 뱃지</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1440px; height: 760px; display: flex; flex-direction: column; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #16161a">
+  <sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+    <section style="flex: 1; padding: 36px 48px; background: {{th.bg}}; color: {{th.ink}}; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; align-items: baseline; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Gowun Batang', serif; font-size: 26px">{{th.title}}</h2>
+        <span style="font-size: 14px; color: {{th.mute}}">{{th.sub}}</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; align-items: end">
+        <sc-for list="{{th.cards}}" as="c" hint-placeholder-count="6">
+          <div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+            <div style="display: flex; align-items: center; gap: 12px; width: {{c.w}}px; height: {{c.h}}px; padding: 0 14px 0 {{c.pad}}px; border-radius: 18px; background: {{th.card}}; box-shadow: {{c.shadow}}; opacity: {{c.op}}; filter: {{c.filter}}; box-sizing: border-box">
+              <sc-if value="{{c.photo}}" hint-placeholder-val="{{ false }}">
+                <img src="./sample-photo.png" alt="" style="width: {{c.th}}px; height: {{c.th}}px; flex: none; border-radius: 14px; object-fit: cover">
+              </sc-if>
+              <sc-if value="{{c.mono}}" hint-placeholder-val="{{ true }}">
+                <span style="width: {{c.th}}px; height: {{c.th}}px; flex: none; border-radius: 14px; background: {{th.photo}}; display: grid; place-items: center; color: {{th.mute}}">
+                  <svg width="{{c.ic}}" height="{{c.ic}}" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect><circle cx="9" cy="10" r="1.8" fill="currentColor"></circle><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+                </span>
+              </sc-if>
+              <span style="display: flex; flex-direction: column; gap: 4px">
+                <span style="font-weight: 700; font-size: {{c.ns}}px; line-height: 1.15; white-space: nowrap">{{c.name}}</span>
+                <span style="display: flex; gap: 4px">
+                  <sc-for list="{{c.badges}}" as="b" hint-placeholder-count="1">
+                    <span style="font-size: 11.5px; line-height: 1; padding: 4px 7px; border-radius: 6px; background: {{th.badgeBg}}; color: {{th.badgeInk}}; white-space: nowrap">{{b}}</span>
+                  </sc-for>
+                </span>
+              </span>
+            </div>
+            <div style="font-size: 13.5px; line-height: 1.45">
+              <div style="font-weight: 700">{{c.label}}</div>
+              <div style="color: {{th.mute}}">{{c.note}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mk = (dark) => {
+      const t = dark
+        ? { title: '어두운 모드', sub: '같은 구성, 색만 바뀌어요', bg: '#0f1014', ink: '#ececf1', mute: '#a3a6b1', line: '#2a2d37', card: '#1d2029', photo: '#2a2e3a', badgeBg: '#2a2e3a', badgeInk: '#c9ccd6', sh: '0 8px 22px rgba(0,0,0,0.45)' }
+        : { title: '인물 카드', sub: '기본은 사진 자리 아이콘, 사진을 올리면 그 사진. 관계 수는 선택했을 때 패널에서 보여요', bg: '#fbfbfc', ink: '#16161a', mute: '#5d5f69', line: '#e3e4e9', card: '#ffffff', photo: '#eceef2', badgeBg: '#f0f0f3', badgeInk: '#4a4c55', sh: '0 1px 2px rgba(20,20,40,0.06), 0 8px 22px rgba(20,20,40,0.08)' };
+      const tint = (h) => dark ? `hsl(${h} 70% 78%)` : `hsl(${h} 55% 38%)`;
+      const tintBg = (h) => dark ? `hsl(${h} 35% 24%)` : `hsl(${h} 70% 92%)`;
+      const base = { ic: 20, w: 176, h: 62, th: 40, pad: 11, fs: 17, ns: 15, op: 1, filter: 'none', photo: false, mono: true, shadow: `0 0 0 1px ${t.line}, ${t.sh}` };
+      const cards = [
+        { ...base, name: '카엘', initial: '카', hue: 330, badges: ['기사'], label: '기본', note: '사진이 없을 때: 사진 자리 아이콘 + 회색 뱃지' },
+        { ...base, ic: 24, w: 214, h: 76, th: 52, pad: 12, fs: 21, ns: 17, name: '이서하', initial: '이', hue: 220, badges: ['주인공'], shadow: `0 0 0 2px ${t.ink}, ${t.sh}`, label: '주요 인물', note: '조금 크게, 진한 테두리' },
+        { ...base, name: '이도윤', initial: '이', hue: 150, badges: [], shadow: `0 0 0 2.5px #3b82f6, ${t.sh}`, label: '선택됨', note: '파란 테두리, 관련 선은 굵게' },
+        { ...base, name: '윤채린', initial: '윤', hue: 100, badges: [], op: 0.22, filter: 'grayscale(1)', label: '관계없음 (선택 중)', note: '흑백으로 흐리게' },
+        { ...base, name: '레아', badges: ['공작가'], photo: true, mono: false, hue: 60, label: '사진 올린 카드', note: '올린 사진이 아이콘 자리를 채워요 (예시 그림)' },
+        { ...base, name: '백무현', initial: '백', hue: 290, badges: ['사망'], op: 0.72, filter: 'grayscale(1)', label: '사망 뱃지', note: '이 시점부터 흑백 카드' },
+      ].map((c) => ({ ...c, tint: tint(c.hue), tintBg: tintBg(c.hue) }));
+      return { ...t, cards };
+    };
+    return { themes: [mk(false), mk(true)] };
+  }
+}
+</script>
+</body>
+</html>
