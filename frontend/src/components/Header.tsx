@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Mode } from '../palette'
+import type { WorkDetail } from '../types'
+import { ChevronIcon, DownloadIcon, MoonIcon, SunIcon } from './icons'
+
+export type WorkSummary = { id: number; title: string }
+
+interface Props {
+  work: WorkDetail | null
+  works: WorkSummary[]
+  onOpenWork: (id: number) => void
+  onNewWork: (title: string) => void
+  snapId: number | null
+  snapName: string
+  saveText: string
+  saveError: boolean
+  mode: Mode
+  onToggleTheme: () => void
+  onRenameWork: (t: string) => void
+  onSwitch: (id: number) => void
+  onNewSnapshot: (name: string) => void
+  onRenameSnapshot: (name: string) => void
+  onExport: () => void
+  exporting: boolean
+}
+
+export function Header(p: Props) {
+  return (
+    <header>
+      <h1>등장인물 관계도</h1>
+      {p.work && (
+        <div className="work">
+          <input
+            className="work-title"
+            defaultValue={p.work.title}
+            key={`${p.work.id}:${p.work.title}`}
+            aria-label="작품 이름"
+            onBlur={(e) => p.onRenameWork(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          <WorkPicker {...p} work={p.work} />
+        </div>
+      )}
+      {p.work && p.snapId !== null && <SnapshotPicker {...p} work={p.work} snapId={p.snapId} />}
+      <span className={`save${p.saveError ? ' error' : ''}`} role="status">
+        {p.saveText}
+      </span>
+      <div className="head-actions">
+        <button
+          type="button"
+          className="square"
+          onClick={p.onToggleTheme}
+          aria-label={p.mode === 'dark' ? '밝은 모드로 바꾸기' : '어두운 모드로 바꾸기'}
+          title={p.mode === 'dark' ? '밝은 모드로 바꾸기' : '어두운 모드로 바꾸기'}
+        >
+          {p.mode === 'dark' ? <SunIcon /> : <MoonIcon />}
+        </button>
+        <button type="button" className="primary" onClick={p.onExport} disabled={p.exporting}>
+          <DownloadIcon />
+          {p.exporting ? '저장 중…' : '이미지로 저장'}
+        </button>
+      </div>
+    </header>
+  )
+}
+
+/** 펼친 메뉴를 바깥 누르기·Esc로 닫는다. */
+function useMenu() {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  return { open, setOpen, box }
+}
+
+/** 작품 바꾸기·새 작품 만들기. 시점 메뉴와 같은 모양으로 작품 이름 옆에 붙는다. */
+function WorkPicker(p: Props & { work: WorkDetail }) {
+  const { open, setOpen, box } = useMenu()
+  const [title, setTitle] = useState('')
+  const create = (e: FormEvent) => {
+    e.preventDefault()
+    if (!title.trim()) return
+    p.onNewWork(title.trim())
+    setTitle('')
+    setOpen(false)
+  }
+  return (
+    <div className="snap" ref={box}>
+      <button
+        type="button"
+        className="work-switch"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label="작품 바꾸기"
+        title="작품 바꾸기"
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronIcon />
+      </button>
+      {open && (
+        <div className="snap-menu">
+          <span className="mute small">작품 {p.works.length}개</span>
+          <ul>
+            {p.works.map((w) => (
+              <li key={w.id}>
+                <button type="button" aria-current={w.id === p.work.id} onClick={() => (p.onOpenWork(w.id), setOpen(false))}>
+                  {w.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={create} className="field">
+            <label>
+              <span className="mute small">새 작품 (빈 관계도로 시작해요)</span>
+              <input placeholder="작품 이름" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <button type="submit" className="primary" disabled={!title.trim()}>
+              새 작품 만들기
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
+  const { open, setOpen, box } = useMenu()
+  const [newName, setNewName] = useState('')
+  const create = (e: FormEvent) => {
+    e.preventDefault()
+    if (!newName.trim()) return
+    p.onNewSnapshot(newName.trim())
+    setNewName('')
+    setOpen(false)
+  }
+  return (
+    <div className="snap" ref={box}>
+      <button type="button" className="pill" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
+        {p.snapName} 기준 <ChevronIcon />
+      </button>
+      {open && (
+        <div className="snap-menu">
+          <ul>
+            {p.work.snapshots.map((s) => (
+              <li key={s.id}>
+                <button type="button" aria-current={s.id === p.snapId} onClick={() => (p.onSwitch(s.id), setOpen(false))}>
+                  {s.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label className="field">
+            <span className="mute small">지금 시점 이름</span>
+            <input
+              key={p.snapId}
+              defaultValue={p.snapName}
+              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.snapName && p.onRenameSnapshot(e.target.value.trim())}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
+          <form onSubmit={create} className="field">
+            <label>
+              <span className="mute small">새 시점 (지금 시점의 관계·위치·색을 복사해요)</span>
+              <input placeholder="예: 100화 기준" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </label>
+            <button type="submit" className="primary" disabled={!newName.trim()}>
+              새 시점 만들기
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  )
+}

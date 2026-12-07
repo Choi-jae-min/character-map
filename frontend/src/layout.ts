@@ -3,8 +3,8 @@ import type { SimulationNodeDatum } from 'd3-force'
 import type { Point, Relation } from './types'
 
 // 카드 크기의 대략값. 위치는 카드의 왼쪽 위 기준으로 저장한다.
-export const CARD_W = 168
-export const CARD_H = 64
+export const CARD_W = 200
+export const CARD_H = 62
 
 interface SimNode extends SimulationNodeDatum {
   id: string

@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * 작품의 한 시점 (예: "시즌 1 끝", "100화 기준").
- * 관계는 사용자가 적은 텍스트(relationsText) 그대로 저장하고, 화면에서 해석해서 그린다.
- * 인물 카드(위치, 설명, 뱃지)는 CharacterCard로 따로 저장한다.
+ * 관계는 한 줄씩(RelationLine), 인물 카드는 CharacterCard로 저장한다.
+ * relationsText는 예전 저장 방식이라, 화면이 처음 열 때 한 줄씩으로 옮기고 비운다.
  */
 @Entity
 public class Snapshot {
@@ -29,6 +29,10 @@ public class Snapshot {
     @OneToMany(mappedBy = "snapshot", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CharacterCard> cards = new ArrayList<>();
 
+    @OneToMany(mappedBy = "snapshot", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    private List<RelationLine> relations = new ArrayList<>();
+
     protected Snapshot() {}
 
     Snapshot(Work work, String name, int sortOrder, String relationsText) {
@@ -38,13 +42,32 @@ public class Snapshot {
         this.relationsText = relationsText == null ? "" : relationsText;
     }
 
+    /** 앞 시점의 관계, 색, 별표, 인물 카드(위치·소속·주요 인물 표시)를 그대로 복사한다. */
+    void copyFrom(Snapshot o) {
+        relationsText = o.relationsText;
+        for (CharacterCard c : o.cards) card(c.getName()).copyFrom(c);
+        for (RelationLine r : o.relations) addRelation().copyFrom(r);
+    }
+
     public CharacterCard card(String characterName) {
-        return cards.stream().filter(c -> c.getName().equals(characterName)).findFirst().orElseGet(() -> {
+        return findCard(characterName).orElseGet(() -> {
             CharacterCard c = new CharacterCard(this, characterName);
             cards.add(c);
             return c;
         });
     }
+
+    public java.util.Optional<CharacterCard> findCard(String characterName) {
+        return cards.stream().filter(c -> c.getName().equals(characterName)).findFirst();
+    }
+
+    public RelationLine addRelation() {
+        RelationLine r = new RelationLine(this, relations.size());
+        relations.add(r);
+        return r;
+    }
+
+    public void clearRelations() { relations.clear(); }
 
     public Long getId() { return id; }
     public Work getWork() { return work; }
@@ -54,4 +77,5 @@ public class Snapshot {
     public String getRelationsText() { return relationsText; }
     public void setRelationsText(String relationsText) { this.relationsText = relationsText; }
     public List<CharacterCard> getCards() { return cards; }
+    public List<RelationLine> getRelations() { return relations; }
 }
