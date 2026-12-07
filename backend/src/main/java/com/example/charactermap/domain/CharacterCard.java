@@ -1,6 +1,8 @@
 package com.example.charactermap.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,7 +40,8 @@ public class CharacterCard {
     private List<Long> affiliationIds = new ArrayList<>();
 
     /** 사용자가 올린 썸네일 (화면에서 줄여서 올린 JPEG). */
-    @Lob
+    // H2에선 큰 varbinary, Postgres에선 bytea로 만들어진다.
+    @JdbcTypeCode(SqlTypes.LONG32VARBINARY)
     @Basic(fetch = FetchType.LAZY)
     private byte[] photo;
     private String photoType;
