@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>관계도 메이커 메인 화면</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&amp;family=Nanum+Myeongjo:wght@800&amp;family=Noto+Sans+KR:wght@400;500;700&amp;family=IBM+Plex+Sans+KR:wght@400;500;700&amp;family=Gowun+Dodum&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+textarea{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 960px; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.ink}}; font-family: {{bodyFont}}; font-size: 15px; line-height: 1.55">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; border-bottom: 1px solid {{t.line}}">
+    <div style="font-family: {{titleFont}}; font-weight: 700; font-size: 24px; letter-spacing: -0.02em">등장인물 관계도</div>
+    <div style="font-weight: 500; font-size: 16px; padding: 4px 2px; border-bottom: 1px dashed {{t.line}}">검은 탑의 서기관</div>
+    <button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid {{t.line}}; background: {{t.panel}}; color: {{t.ink}}; font-size: 14px">1부 끝 기준
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg>
+    </button>
+    <span style="font-size: 13px; color: {{t.mute}}">마지막 저장 3:02</span>
+    <div style="margin-left: auto; display: flex; gap: 8px">
+      <button type="button" onClick="{{toggleTheme}}" aria-label="{{themeLabel}}" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}; display: grid; place-items: center">
+        <sc-if value="{{dark}}" hint-placeholder-val="{{ false }}">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+        </sc-if>
+        <sc-if value="{{light}}" hint-placeholder-val="{{ true }}">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+        </sc-if>
+      </button>
+      <button type="button" style="height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: {{t.ink}}; color: {{t.bg}}; font-weight: 500; display: inline-flex; align-items: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        이미지로 저장
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+    <main style="flex: 999 1 640px; min-width: 0; position: relative; overflow: hidden; background-color: {{t.bg}}; background-image: linear-gradient({{t.gridMajor}} 1px, transparent 1px), linear-gradient(90deg, {{t.gridMajor}} 1px, transparent 1px), linear-gradient({{t.grid}} 1px, transparent 1px), linear-gradient(90deg, {{t.grid}} 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; background-position: -1px -1px; min-height: 780px">
+      <div style="position: absolute; left: 50%; top: 20px; width: 980px; height: 760px; margin-left: -490px">
+        <sc-for list="{{edges}}" as="e" hint-placeholder-count="12">
+          <svg width="980" height="760" style="position: absolute; inset: 0; overflow: visible; opacity: {{e.op}}; pointer-events: none" aria-hidden="true">
+            <path d="{{e.d}}" fill="none" stroke="transparent" stroke-width="16" style="pointer-events: stroke; cursor: pointer" onMouseEnter="{{e.enter}}" onMouseLeave="{{e.leave}}"></path>
+            <path d="{{e.d}}" fill="none" stroke="{{t.bg}}" stroke-width="{{e.casing}}" stroke-linecap="round"></path>
+            <path d="{{e.d}}" fill="none" stroke="{{e.color}}" stroke-width="{{e.sw}}" stroke-linecap="round" stroke-dasharray="{{e.dash}}"></path>
+            <path d="{{e.h2}}" fill="{{e.color}}"></path>
+            <path d="{{e.h1}}" fill="{{e.color}}"></path>
+          </svg>
+        </sc-for>
+        <sc-for list="{{edges}}" as="e" hint-placeholder-count="12">
+          <div onMouseEnter="{{e.enter}}" onMouseLeave="{{e.leave}}" style="position: absolute; left: {{e.lx}}px; top: {{e.ly}}px; transform: translate(-50%, -50%) scale({{e.scale}}); z-index: {{e.z}}; cursor: pointer; transition: transform 0.15s, opacity 0.15s; opacity: {{e.op}}; font-size: {{e.lfs}}px; font-weight: 700; padding: {{e.lpad}}; border-radius: 999px; background: {{t.card}}; color: {{t.ink}}; display: flex; align-items: center; gap: 6px; box-shadow: {{e.lshadow}}; white-space: nowrap"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{e.color}}; flex: none"></span>{{e.label}}</div>
+        </sc-for>
+        <sc-for list="{{nodes}}" as="n" hint-placeholder-count="8">
+          <div style="position: absolute; left: {{n.x}}px; top: {{n.y}}px; width: {{n.w}}px; height: {{n.h}}px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 {{n.pad}}px; text-align: left; border-radius: 18px; border: 0; background: {{t.card}}; color: {{t.ink}}; box-shadow: {{n.shadow}}; opacity: {{n.op}}; filter: {{n.filter}}">
+            <button type="button" onClick="{{n.pick}}" aria-pressed="{{n.on}}" aria-label="{{n.name}} 선택" style="flex: none; padding: 0; border: 0; background: transparent; display: grid; border-radius: 14px">
+            <sc-if value="{{n.hasPhoto}}" hint-placeholder-val="{{ false }}">
+              <img src="./sample-photo.png" alt="" style="width: {{n.th}}px; height: {{n.th}}px; flex: none; border-radius: 14px; object-fit: cover">
+            </sc-if>
+            <sc-if value="{{n.noPhoto}}" hint-placeholder-val="{{ true }}">
+            <span style="width: {{n.th}}px; height: {{n.th}}px; flex: none; border-radius: 14px; display: grid; place-items: center; background: {{t.photo}}; color: {{t.mute}}">
+              <svg width="{{n.ic}}" height="{{n.ic}}" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect><circle cx="9" cy="10" r="1.8" fill="currentColor"></circle><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+            </span>
+            </sc-if>
+            </button>
+            <span style="display: flex; flex-direction: column; gap: 5px; min-width: 0">
+              <button type="button" onClick="{{n.pick}}" tabIndex="-1" style="padding: 0; border: 0; background: transparent; color: {{t.ink}}; text-align: left; font-weight: 700; font-size: {{n.ns}}px; line-height: 1.15; white-space: nowrap">{{n.name}}</button>
+              <span style="display: flex; gap: 4px; align-items: center">
+                <sc-for list="{{n.affChips}}" as="f" hint-placeholder-count="1">
+                  <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" aria-label="소속 {{f.name}} 강조" style="display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; line-height: 1; padding: 3px 7px; border-radius: 6px; border: 1px solid {{f.border}}; background: {{f.bg}}; color: {{f.ink}}; white-space: nowrap"><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"></path></svg>{{f.name}}</button>
+                </sc-for>
+                <sc-if value="{{n.moreAff}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 11.5px; color: {{t.mute}}">{{n.moreAffText}}</span>
+                </sc-if>
+                <sc-for list="{{n.badges}}" as="b" hint-placeholder-count="1">
+                  <span style="font-size: 11.5px; line-height: 1; padding: 4px 7px; border-radius: 6px; background: {{t.badgeBg}}; color: {{t.badgeInk}}; white-space: nowrap">{{b}}</span>
+                </sc-for>
+              </span>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.card}}; overflow: hidden">
+        <button type="button" aria-label="확대" style="width: 44px; height: 44px; border: 0; background: transparent; color: {{t.ink}}; font-size: 20px">+</button>
+        <button type="button" aria-label="축소" style="width: 44px; height: 44px; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; font-size: 20px">−</button>
+        <button type="button" aria-label="전체 보기" style="width: 44px; height: 44px; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; display: grid; place-items: center">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+      <sc-if value="{{hasAff}}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px; background: {{t.ink}}; color: {{t.bg}}; font-size: 14px; box-shadow: {{t.shadow}}">
+          <span><b>{{affName}}</b> 소속 {{affCount}}명만 보는 중</span>
+          <button type="button" onClick="{{clearAff}}" aria-label="소속 강조 끄기" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: {{t.bg}}; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg></button>
+        </div>
+      </sc-if>
+      <div role="group" aria-label="선 스타일 비교" style="position: absolute; left: 16px; top: 16px; display: flex; padding: 3px; gap: 3px; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.card}}">
+        <button type="button" onClick="{{setOld}}" aria-pressed="{{isOld}}" style="height: 38px; padding: 0 12px; border-radius: 9px; border: 0; font-size: 13.5px; background: {{oldBg}}; color: {{oldInk}}">이전 선</button>
+        <button type="button" onClick="{{setNew}}" aria-pressed="{{isNewOnly}}" style="height: 38px; padding: 0 12px; border-radius: 9px; border: 0; font-size: 13.5px; background: {{newBg}}; color: {{newInk}}">개선안</button>
+        <button type="button" onClick="{{setFocus}}" aria-pressed="{{isFocus}}" style="height: 38px; padding: 0 12px; border-radius: 9px; border: 0; font-size: 13.5px; background: {{focusBg}}; color: {{focusInk}}">주요 관계만 색</button>
+      </div>
+      <sc-if value="{{isNew}}" hint-placeholder-val="{{ true }}">
+        <div style="position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.card}}; font-size: 13px; color: {{t.mute}}">
+          <span style="display: flex; align-items: center; gap: 8px"><svg width="28" height="6" aria-hidden="true"><line x1="1" y1="3" x2="27" y2="3" stroke="{{t.ink}}" stroke-width="2.4" stroke-linecap="round"></line></svg>모두 아는 관계</span>
+          <span style="display: flex; align-items: center; gap: 8px"><svg width="28" height="6" aria-hidden="true"><line x1="1" y1="3" x2="27" y2="3" stroke="{{t.ink}}" stroke-width="2.4" stroke-dasharray="7 6"></line></svg>숨긴 관계 (비밀)</span>
+          <span style="display: flex; align-items: center; gap: 8px"><svg width="28" height="6" aria-hidden="true"><line x1="1" y1="3" x2="27" y2="3" stroke="{{fadedHex}}" stroke-width="2.4" stroke-linecap="round"></line></svg>끝난 관계</span>
+          <sc-if value="{{isFocus}}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 8px"><svg width="28" height="6" aria-hidden="true"><line x1="1" y1="3" x2="27" y2="3" stroke="{{plainHex}}" stroke-width="2.4" stroke-linecap="round"></line></svg>주요 관계가 아닌 선 (별표로 바꿔요)</span></sc-if>
+        </div>
+      </sc-if>
+      <button type="button" style="position: absolute; right: 16px; top: 16px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">다시 배치</button>
+    </main>
+
+    <aside style="flex: 1 1 380px; max-width: 100%; background: {{t.panel}}; border-left: 1px solid {{t.line}}; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 22px">
+      <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+        <section style="background: {{t.card}}; border: 1px solid {{t.line}}; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: {{t.photo}}; color: {{t.mute}}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect><circle cx="9" cy="10" r="1.8" fill="currentColor"></circle><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg></span>
+            <div style="display: flex; flex-direction: column"><span style="font-weight: 700; font-size: 17px">{{selNode.name}}</span><span style="font-size: 13px; color: {{t.mute}}">관계 {{selNode.deg}}개</span></div>
+            <button type="button" style="margin-left: auto; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}; font-size: 13px">사진 올리기</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 13px; color: {{t.mute}}">소속</span>
+            <sc-for list="{{selNode.affAll}}" as="f" hint-placeholder-count="1">
+              <button type="button" onClick="{{f.pick}}" style="height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; font-size: 13px">{{f.name}}</button>
+            </sc-for>
+          </div>
+          <div style="font-size: 14px; color: {{t.mute}}">{{selNode.desc}}</div>
+          <div style="font-size: 13px; color: {{t.mute}}">빈 곳을 누르면 전체 보기로 돌아가요.</div>
+        </section>
+      </sc-if>
+      <section>
+        <h2 style="font-size: 15px; margin: 0 0 8px">소속 <span style="font-weight: 400; color: {{t.mute}}; font-size: 13px">· 누르면 그 소속만 강조</span></h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{affList}}" as="f" hint-placeholder-count="4">
+            <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{f.bg}}; color: {{f.ink}}; font-size: 14px"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"></path></svg>{{f.name}} <span style="opacity: 0.65">{{f.count}}</span></button>
+          </sc-for>
+          <button type="button" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px dashed {{t.mute}}; background: transparent; color: {{t.mute}}; font-size: 13.5px">+ 소속 추가</button>
+        </div>
+      </section>
+      <section>
+        <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px">
+          <h2 style="font-size: 15px; margin: 0">관계 목록</h2>
+          <span style="font-size: 13px; color: {{t.mute}}">{{relCount}}개 · 1부 끝 기준</span>
+          <button type="button" style="margin-left: auto; border: 0; background: transparent; color: {{t.mute}}; font-size: 13px; text-decoration: underline; padding: 0; min-height: 32px">글로 한꺼번에 입력</button>
+        </div>
+        <form style="display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 6px; padding: 10px; border-radius: 14px; background: {{t.card}}; border: 1px solid {{t.line}}; margin-bottom: 10px">
+          <label style="display: contents"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">인물 A</span><input placeholder="인물 A" style="height: 40px; padding: 0 10px; font-size: 16px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}"></label>
+          <label style="display: contents"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">방향</span><select style="height: 40px; font-size: 16px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}"><option>→</option><option>↔</option><option>–</option></select></label>
+          <label style="display: contents"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">인물 B</span><input placeholder="인물 B" style="height: 40px; padding: 0 10px; font-size: 16px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}"></label>
+          <label style="display: contents"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">관계</span><input placeholder="관계 (예: 짝사랑)" style="grid-column: 1 / 3; height: 40px; padding: 0 10px; font-size: 16px; border-radius: 10px; border: 1px solid {{t.line}}; background: {{t.bg}}; color: {{t.ink}}"></label>
+          <button type="button" style="height: 40px; border-radius: 10px; border: 0; background: {{t.ink}}; color: {{t.bg}}; font-weight: 500">추가</button>
+        </form>
+        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid {{t.line}}">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+            <li onMouseEnter="{{r.enter}}" onMouseLeave="{{r.leave}}" style="border-bottom: 1px solid {{t.line}}; opacity: {{r.op}}; background: {{r.bg}}">
+              <div style="display: flex; align-items: center; gap: 8px; min-height: 46px">
+                <button type="button" onClick="{{r.toggle}}" aria-expanded="{{r.open}}" aria-label="{{r.colorLabel}}" style="width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; background: transparent; padding: 0">
+                  <span style="width: 16px; height: 16px; border-radius: 50%; background: {{r.color}}; box-shadow: {{r.dotRing}}"></span>
+                </button>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3">
+                  <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.a}} <span style="color: {{t.mute}}">{{r.arrow}}</span> {{r.b}}</span>
+                  <span style="font-size: 13px; font-weight: 700; color: {{t.ink}}">{{r.label}} <span style="font-weight: 400; color: {{t.mute}}">{{r.tag}}</span></span>
+                </span>
+                <sc-if value="{{r.showStar}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" onClick="{{r.star}}" aria-pressed="{{r.key}}" aria-label="{{r.starLabel}}" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: {{t.mute}}; display: grid; place-items: center">
+                    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="{{r.starFill}}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+                  </button>
+                </sc-if>
+                <button type="button" aria-label="수정" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: {{t.mute}}; display: grid; place-items: center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+                </button>
+                <button type="button" aria-label="삭제" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: {{t.mute}}; display: grid; place-items: center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+                </button>
+              </div>
+              <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 12px 40px">
+                  <sc-for list="{{r.swatches}}" as="s" hint-placeholder-count="11">
+                    <button type="button" onClick="{{s.pick}}" aria-label="{{s.name}}" style="width: 26px; height: 26px; border-radius: 50%; border: 0; background: {{s.hex}}; box-shadow: {{s.ring}}"></button>
+                  </sc-for>
+                  <button type="button" style="height: 26px; padding: 0 10px; border-radius: 999px; border: 1px dashed {{t.mute}}; background: transparent; color: {{t.mute}}; font-size: 12.5px">직접 고르기</button>
+                </div>
+              </sc-if>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"보기"},"titleFont":{"editor":"enum","options":["Gowun Batang","Nanum Myeongjo","Noto Sans KR","IBM Plex Sans KR"],"default":"Gowun Batang","section":"글꼴"},"bodyFont":{"editor":"enum","options":["Noto Sans KR","IBM Plex Sans KR","Gowun Dodum"],"default":"Noto Sans KR","section":"글꼴"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { theme: null, sel: null, open: null, colors: {}, lines: 'focus' }; }
+  renderVals() {
+    const dark = (this.state.theme ?? (this.props.dark ? 'dark' : 'light')) === 'dark';
+    const t = dark
+      ? { bg: '#0f1014', panel: '#15171d', ink: '#ececf1', mute: '#a3a6b1', line: '#2a2d37', card: '#1d2029', grid: '#171a21', gridMajor: '#1f232c', photo: '#262a34', badgeBg: '#2a2e3a', badgeInk: '#c9ccd6', shadow: '0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 22px rgba(0,0,0,0.45)' }
+      : { bg: '#fbfbfc', panel: '#f4f4f6', ink: '#16161a', mute: '#5d5f69', line: '#e3e4e9', card: '#ffffff', grid: '#f0f1f5', gridMajor: '#e3e6ec', photo: '#eceef2', badgeBg: '#f0f0f3', badgeInk: '#4a4c55', shadow: '0 1px 2px rgba(20,20,40,0.06), 0 8px 22px rgba(20,20,40,0.08)' };
+    // 관계선 색 8개: 밝은 바탕·어두운 바탕 각각 3:1 이상, 이웃한 색끼리 색약 시뮬레이션에서도 구분되게 고른 값 (모드마다 다른 단계)
+    const pal = [['파랑','#2a6fd1','#338ced'],['주황','#c85a12','#e76624'],['청록','#00866b','#00a888'],['노랑','#9e6c00','#d28e05'],['분홍','#c2368a','#e24d8b'],['초록','#3d7f1f','#0aac23'],['보라','#6a4ce2','#9887ef'],['빨강','#c9302c','#eb6263']].map(([n, l, d]) => [n, dark ? d : l]);
+    const P = Object.fromEntries(pal);
+    const ENDED = dark ? '#7d808b' : '#8b8d98';
+    const people = [
+      { name: '이서하', affs: ['아카데미'], x: 400, y: 330, main: true, badges: ['주인공'], hue: 220, desc: '몰락한 가문의 영애. 아카데미에서 서기관이 되려 한다.' },
+      { name: '카엘', affs: ['기사단'], x: 150, y: 520, badges: ['기사'], hue: 330, desc: '서하와 계약한 호위 기사.' },
+      { name: '이도윤', affs: ['공작가'], x: 640, y: 130, badges: [], hue: 150, desc: '서하의 오빠. 공작가에 몸을 의탁했다.' },
+      { name: '마르센 공작', affs: ['공작가'], x: 620, y: 540, badges: ['흑막'], hue: 200, desc: '서하 가문을 몰락시킨 장본인.' },
+      { name: '레아', affs: ['공작가', '아카데미'], x: 780, y: 330, badges: [], photo: true, hue: 60, desc: '마르센 공작의 딸.' },
+      { name: '백무현', affs: ['흑검문'], x: 210, y: 110, badges: ['사망'], hue: 290, desc: '서하의 검술 스승. 1부 끝에서 사망.' },
+      { name: '윤채린', affs: ['아카데미'], x: 380, y: 680, badges: [], hue: 100, desc: '아카데미 친구.' },
+      { name: '한시온', affs: ['기사단'], x: 20, y: 300, badges: [], hue: 20, desc: '정보상.' },
+    ];
+    const rels = [
+      ['카엘', '이서하', '계약 호위', 'both', '파랑'], ['카엘', '이서하', '짝사랑', 'one', '분홍'],
+      ['이서하', '이도윤', '남매', 'both', '노랑'], ['마르센 공작', '이서하', '원수', 'one', '빨강'],
+      ['이도윤', '마르센 공작', '배신', 'one', '보라'], ['백무현', '이서하', '스승', 'one', '청록', 'ended'],
+      ['백무현', '마르센 공작', '숙적', 'both', '빨강'], ['마르센 공작', '레아', '아버지', 'one', '노랑'],
+      ['레아', '이도윤', '비밀 연인', 'both', '분홍', 'secret'], ['윤채린', '이서하', '아카데미 친구', 'both', '초록'],
+      ['한시온', '카엘', '옛 기사단 동료', 'one', '보라', 'ended'], ['한시온', '이서하', '정보 거래', 'one', '주황'],
+    ].map(([a, b, label, kind, c, st], i) => ({ a, b, label, kind, st: st || 'open', slot: this.state.colors[i] ?? c, color: P[this.state.colors[i] ?? c] }));
+    const neu = this.state.lines !== 'old', focus = this.state.lines === 'focus';
+    const keys = this.state.keys ?? { 1: true, 3: true, 4: true, 8: true };
+    // 주요 관계만 색: 나머지는 무채색으로 한 단계 물러나게, 끝난 관계는 그보다 더 연하게
+    const PLAIN = dark ? '#8a8d98' : '#6b6e78';
+    const FADED = focus ? (dark ? '#4a4d57' : '#b9bbc3') : ENDED;
+    const tone = (r, i) => r.st === 'ended' && neu ? FADED : focus && !keys[i] ? PLAIN : r.color;
+    const sel = this.state.sel;
+    const hov = this.state.hov ?? null, hr = hov !== null ? rels[hov] : null;
+    const aff = this.state.aff ?? null;
+    const members = new Set(aff ? people.filter((p) => p.affs.includes(aff)).map((p) => p.name) : []);
+    const pickAff = (f) => this.setState({ aff: this.state.aff === f ? null : f, sel: null });
+    const related = new Set(sel ? [sel] : []);
+    rels.forEach((r) => { if (r.a === sel) related.add(r.b); if (r.b === sel) related.add(r.a); });
+    const byName = {};
+    const nodes = people.map((p) => {
+      const deg = rels.filter((r) => r.a === p.name || r.b === p.name).length;
+      const w = p.main ? 236 : 200, h = p.main ? 76 : 62, th = p.main ? 52 : 40;
+      const on = sel === p.name, dim = hr ? !(hr.a === p.name || hr.b === p.name) : aff ? !members.has(p.name) : sel && !related.has(p.name), dead = p.badges.includes('사망');
+      const affChips = p.affs.slice(0, 1).map((f) => ({ name: f, on: aff === f, bg: aff === f ? t.ink : 'transparent', ink: aff === f ? t.bg : t.badgeInk, border: aff === f ? t.ink : t.line, pick: () => pickAff(f) }));
+      const n = { ...p, deg, affChips, affAll: p.affs.map((f) => ({ name: f, pick: () => pickAff(f) })), moreAff: p.affs.length > 1, moreAffText: `+${p.affs.length - 1}`, hasPhoto: !!p.photo, noPhoto: !p.photo, ic: p.main ? 24 : 20, w, h, th, pad: p.main ? 12 : 11, fs: p.main ? 21 : 17, ns: p.main ? 17 : 15,
+        initial: [...p.name][0], on,
+        tint: dark ? `hsl(${p.hue} 70% 78%)` : `hsl(${p.hue} 55% 38%)`,
+        tintBg: dark ? `hsl(${p.hue} 35% 24%)` : `hsl(${p.hue} 70% 92%)`,
+        shadow: on ? `0 0 0 2.5px #3b82f6, ${t.shadow}` : p.main ? `0 0 0 2px ${t.ink}, ${t.shadow}` : `0 0 0 1px ${t.line}, ${t.shadow}`,
+        op: dim ? 0.22 : dead ? 0.72 : 1, filter: dim || dead ? 'grayscale(1)' : 'none',
+        pick: () => this.setState({ sel: on ? null : p.name, aff: null }) };
+      byName[p.name] = n; return n;
+    });
+    const box = (n) => ({ cx: n.x + n.w / 2, cy: n.y + n.h / 2, hw: n.w / 2, hh: n.h / 2 });
+    const ep = (b, tx, ty, g) => { const dx = tx - b.cx, dy = ty - b.cy; const k = Math.min(dx ? (b.hw + g) / Math.abs(dx) : 1e9, dy ? (b.hh + g) / Math.abs(dy) : 1e9, 1); return { x: b.cx + dx * k, y: b.cy + dy * k }; };
+    const head = (p, q) => { const dx = p.x - q.x, dy = p.y - q.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; const al = neu ? 14 : 11, aw = neu ? 7 : 5.5; const bx = p.x - ux * al, by = p.y - uy * al; return `M${p.x} ${p.y}L${bx - uy * aw} ${by + ux * aw}L${bx + uy * aw} ${by - ux * aw}Z`; };
+    const seen = {};
+    const rects = nodes.map((n) => ({ name: n.name, l: n.x - 8, t: n.y - 8, r: n.x + n.w + 8, b: n.y + n.h + 8 }));
+    const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    const bez = (p1, q, p2, u) => ({ x: (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * q.x + u * u * p2.x, y: (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * q.y + u * u * p2.y });
+    const placed = [];
+    const edges = rels.map((r, i) => {
+      const key = [r.a, r.b].sort().join('|'); const k = seen[key] = (seen[key] ?? -1) + 1;
+      const A = box(byName[r.a]), B = box(byName[r.b]);
+      const dx = B.cx - A.cx, dy = B.cy - A.cy, L = Math.hypot(dx, dy) || 1;
+      const base = k === 0 ? (neu ? 18 : 0) : 46 * (k % 2 ? 1 : -1) + (neu ? 18 : 0);
+      const others = rects.filter((o) => o.name !== r.a && o.name !== r.b);
+      const ctrl = (bd) => ({ x: (A.cx + B.cx) / 2 + (-dy / L) * bd, y: (A.cy + B.cy) / 2 + (dx / L) * bd });
+      let bend = base;
+      if (neu) {
+        // 선이 다른 인물 카드 밑을 지나가면 휘는 정도를 바꿔서 돌아가게 한다
+        const tries = [0]; for (let d = 40; d <= 360; d += 40) tries.push(d, -d); tries.forEach((d, j) => { tries[j] = base + d; });
+        bend = tries.find((bd) => { const c = ctrl(bd); for (let u = 0.08; u < 0.93; u += 0.04) { const p = bez({ x: A.cx, y: A.cy }, c, { x: B.cx, y: B.cy }, u); if (others.some((o) => p.x > o.l && p.x < o.r && p.y > o.t && p.y < o.b)) return false; } return true; }) ?? base;
+      }
+      const qx = ctrl(bend).x, qy = ctrl(bend).y;
+      const p1 = ep(A, qx, qy, r.kind === 'both' ? 5 : 3), p2 = ep(B, qx, qy, 5), q = { x: qx, y: qy };
+      const touch = sel && (r.a === sel || r.b === sel);
+      const col = tone(r, i);
+      // 이름표 자리: 인물 카드나 먼저 놓인 이름표와 겹치면 선을 따라 옆으로, 그래도 안 되면 선 옆으로 비킨다
+      const lw = [...r.label].length * 13 + 38, lh = 26, nx = -dy / L, ny = dx / L;
+      let lp = bez(p1, q, p2, 0.5);
+      if (neu) {
+        const cands = [];
+        for (const u of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74]) for (const o of [0, 20, -20, 34, -34]) { const p = bez(p1, q, p2, u); cands.push({ x: p.x + nx * o, y: p.y + ny * o }); }
+        const ok = cands.find((c) => { const box2 = { l: c.x - lw / 2, r: c.x + lw / 2, t: c.y - lh / 2, b: c.y + lh / 2 }; return !rects.some((o) => hit(box2, o)) && !placed.some((o) => hit(box2, o)); });
+        if (ok) lp = ok;
+        placed.push({ l: lp.x - lw / 2 - 4, r: lp.x + lw / 2 + 4, t: lp.y - lh / 2 - 3, b: lp.y + lh / 2 + 3 });
+      }
+      return { label: r.label, color: col, dash: neu && r.st === 'secret' ? '7 6' : 'none', casing: neu ? (touch ? 9 : 7.5) : 0,
+        lfs: neu ? 13 : 12.5, lpad: neu ? '3px 10px' : '2px 10px', lshadow: neu ? `0 0 0 1.5px ${col}, 0 0 0 5px ${t.bg}` : `0 0 0 1.5px ${col}`, d: `M${p1.x} ${p1.y}Q${qx} ${qy} ${p2.x} ${p2.y}`,
+        h2: r.kind === 'none' ? '' : head(p2, q), h1: r.kind === 'both' ? head(p1, q) : '',
+        lx: Math.round(lp.x), ly: Math.round(lp.y),
+        op: hr ? (hov === i ? 1 : 0.12) : aff ? (members.has(r.a) && members.has(r.b) ? 1 : 0.1) : sel && !touch ? 0.12 : 1, sw: hov === i ? 4 : touch ? 3.2 : focus ? (keys[i] ? 3 : 2) : neu ? 2.6 : 2.2,
+        scale: hov === i ? 1.15 : 1, z: hov === i ? 5 : 1,
+        enter: () => this.setState({ hov: i }), leave: () => this.setState({ hov: null }) };
+    });
+    const rows = rels.map((r, i) => ({ a: r.a, b: r.b, label: r.label, color: tone(r, i), key: !!keys[i], showStar: focus, starFill: keys[i] ? '#f5a524' : 'none', starLabel: keys[i] ? '주요 관계에서 빼기' : '주요 관계로 표시', star: () => this.setState({ keys: { ...keys, [i]: !keys[i] } }), tag: r.st === 'secret' ? '· 비밀' : r.st === 'ended' ? '· 끝남' : '', arrow: r.kind === 'both' ? '↔' : r.kind === 'none' ? '–' : '→',
+      colorLabel: `${r.label} 색 바꾸기`, open: this.state.open === i, dotRing: this.state.open === i ? `0 0 0 2px ${t.panel}, 0 0 0 4px ${r.color}` : 'none',
+      op: hr ? (hov === i ? 1 : 0.45) : aff ? (members.has(r.a) && members.has(r.b) ? 1 : 0.35) : sel && r.a !== sel && r.b !== sel ? 0.35 : 1, bg: hov === i ? t.card : 'transparent',
+      enter: () => this.setState({ hov: i }), leave: () => this.setState({ hov: null }),
+      toggle: () => this.setState({ open: this.state.open === i ? null : i }),
+      swatches: pal.map(([name, hex]) => ({ name, hex, ring: name === r.slot ? `0 0 0 2px ${t.panel}, 0 0 0 4px ${hex}` : 'none', pick: () => this.setState({ colors: { ...this.state.colors, [i]: name } }) })) }));
+    const font = (f, fb) => `'${f}', ${fb}`;
+    return { t, dark, light: !dark, themeLabel: dark ? '밝은 모드로 바꾸기' : '어두운 모드로 바꾸기',
+      toggleTheme: () => this.setState({ theme: dark ? 'light' : 'dark' }),
+      titleFont: font(this.props.titleFont ?? 'Gowun Batang', 'serif'), bodyFont: font(this.props.bodyFont ?? 'Noto Sans KR', 'system-ui, sans-serif'),
+      hasAff: !!aff, affName: aff ?? '', affCount: members.size, clearAff: () => this.setState({ aff: null }),
+      affList: [...new Set(people.flatMap((p) => p.affs))].map((f) => ({ name: f, count: people.filter((p) => p.affs.includes(f)).length, pick: () => pickAff(f), on: aff === f, bg: aff === f ? t.ink : t.card, ink: aff === f ? t.bg : t.ink })),
+      endedHex: ENDED, fadedHex: FADED, plainHex: PLAIN, isNew: neu, isNewOnly: neu && !focus, isOld: !neu, setOld: () => this.setState({ lines: 'old' }), setNew: () => this.setState({ lines: 'new' }), setFocus: () => this.setState({ lines: 'focus' }), isFocus: focus,
+      oldBg: neu ? 'transparent' : t.ink, oldInk: neu ? t.mute : t.bg, newBg: neu && !focus ? t.ink : 'transparent', newInk: neu && !focus ? t.bg : t.mute, focusBg: focus ? t.ink : 'transparent', focusInk: focus ? t.bg : t.mute,
+      nodes, edges, rows, relCount: rels.length, hasSel: !!sel, selNode: sel ? byName[sel] : {} };
+  }
+}
+</script>
+</body>
+</html>
