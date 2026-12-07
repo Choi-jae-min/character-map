@@ -35,6 +35,8 @@ export function tagOf(r: Relation) {
 /** 선 모양(geometry)에 색·굵기·흐림을 입힌다. */
 export function buildLooks(lines: Line[], relations: Relation[], mode: Mode, colorAll: boolean, f: Focus): LineLook[] {
   const hoverLine = f.hover === null ? null : (lines.find((l) => l.rels.includes(f.hover!))?.rels ?? null)
+  // 흐려진 선·이름표: 소속 강조면 0.1, 선 강조·인물 선택이면 0.12 (시안 Main edges.op)
+  const faded = f.hover === null && f.members ? 0.1 : 0.12
   return lines.map((ln) => {
     const rs = ln.rels.map((i) => relations[i])
     // 합친 선은 별표 친 관계의 색을 따른다
@@ -52,7 +54,7 @@ export function buildLooks(lines: Line[], relations: Relation[], mode: Mode, col
       width,
       casing: width + (hot || touch ? 6 : 5),
       dash: rs.every((r) => r.status === 'secret') ? '7 6' : undefined,
-      opacity: dim ? 0.12 : 1,
+      opacity: dim ? faded : 1,
       labels: ln.labels.map((l) => {
         const r = relations[l.rel]
         return {
@@ -62,7 +64,7 @@ export function buildLooks(lines: Line[], relations: Relation[], mode: Mode, col
           text: r.label,
           tag: tagOf(r),
           color: lineColor(r, mode, colorAll),
-          opacity: relDim(r, l.rel, f, hoverLine) ? 0.15 : 1,
+          opacity: relDim(r, l.rel, f, hoverLine) ? faded : 1,
           hot: f.hover === l.rel || (hot && ln.rels.length === 1),
         }
       }),

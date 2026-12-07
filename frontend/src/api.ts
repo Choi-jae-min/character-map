@@ -26,6 +26,7 @@ export type CardUpdate = Pick<Card, 'name' | 'description' | 'badges' | 'main' |
 export const api = {
   works: () => call<{ id: number; title: string }[]>('GET', '/api/works'),
   work: (id: number) => call<WorkDetail>('GET', `/api/works/${id}`),
+  createWork: (title: string) => call<WorkDetail>('POST', '/api/works', { title }),
   renameWork: (id: number, title: string) => call<WorkDetail>('PATCH', `/api/works/${id}`, { title }),
 
   createSnapshot: (workId: number, name: string, copyFrom: number | null) =>
