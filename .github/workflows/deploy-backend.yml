@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write   # AWS OIDC
     steps:
       - uses: actions/checkout@v5
 
@@ -55,20 +56,34 @@ jobs:
             ${{ env.IMAGE }}:${{ github.ref_name }}
             ${{ env.IMAGE }}:${{ github.sha }}
 
-      - name: EC2에 배포
+      # 22번 포트 없이 SSM Run Command로 서버에 배포 명령을 보낸다.
+      # GitHub OIDC로 잠깐 쓰는 AWS 권한을 받는다 (저장소에 AWS 키를 두지 않음).
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      - name: EC2에 배포 (SSM)
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
           DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
         run: |
-          install -m 600 /dev/null ~/ssh_key
-          printf '%s\n' "$EC2_SSH_KEY" > ~/ssh_key
-          SSH="ssh -i $HOME/ssh_key -o StrictHostKeyChecking=accept-new"
-          # 서버 설정 파일 올리기 (env 폴더의 비밀번호 파일은 서버에만 있다)
-          tar -C deploy -cz . | $SSH "ubuntu@$EC2_HOST" 'tar -C /srv/character-map -xz'
-          echo "$GHCR_TOKEN" | $SSH "ubuntu@$EC2_HOST" "docker login ghcr.io -u $GHCR_USER --password-stdin >/dev/null"
-          $SSH "ubuntu@$EC2_HOST" "/srv/character-map/deploy.sh $DEPLOY_ENV"
-          $SSH "ubuntu@$EC2_HOST" 'docker logout ghcr.io >/dev/null'
-          rm -f ~/ssh_key
+          # 서버가 이 커밋의 deploy/ 폴더를 받아서 deploy.sh를 실행한다.
+          script="set -e
+          cd /tmp
+          sudo -u ubuntu -H bash -c 'curl -fsSL https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${GITHUB_SHA} | tar -xz --strip-components=2 -C /srv/character-map --wildcards \"*/deploy/*\"'
+          sudo -u ubuntu -H /srv/character-map/deploy.sh ${DEPLOY_ENV}"
+          params="$(jq -n --arg s "$script" '{commands: ($s | split("\n") | map(sub("^ +"; "")))}')"
+          cmd_id="$(aws ssm send-command --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript --comment "deploy ${DEPLOY_ENV} ${GITHUB_SHA::7}" \
+            --parameters "$params" --timeout-seconds 600 --query Command.CommandId --output text)"
+          echo "SSM 명령: $cmd_id"
+          for _ in $(seq 1 120); do
+            sleep 5
+            status="$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || echo Pending)"
+            [[ "$status" == Pending || "$status" == InProgress || "$status" == Delayed ]] || break
+          done
+          aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text
+          echo "결과: $status"
+          [[ "$status" == Success ]]

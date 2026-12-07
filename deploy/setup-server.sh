@@ -4,6 +4,8 @@ set -euo pipefail
 apt-get update
 apt-get install -y docker.io docker-compose-v2 cron
 snap install aws-cli --classic
+# GitHub Actions가 SSM으로 배포 명령을 보낸다 (Ubuntu AMI엔 보통 이미 깔려 있음)
+snap list amazon-ssm-agent >/dev/null 2>&1 || snap install amazon-ssm-agent --classic
 usermod -aG docker ubuntu
 systemctl enable --now docker cron
 
@@ -17,5 +19,5 @@ mkdir -p /srv/character-map
 chown ubuntu:ubuntu /srv/character-map
 
 # 매일 03:30(한국 시간) DB 백업
-echo '30 18 * * * ubuntu /srv/character-map/backup.sh >> /srv/character-map/backup.log 2>&1' > /etc/cron.d/character-map-backup
+printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin\n30 18 * * * ubuntu /srv/character-map/backup.sh >> /srv/character-map/backup.log 2>&1\n' > /etc/cron.d/character-map-backup
 echo "끝! 한 번 로그아웃했다가 다시 접속하면 sudo 없이 docker를 쓸 수 있어요."

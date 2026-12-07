@@ -7,5 +7,5 @@ COPY build/libs/character-map-*.jar app.jar
 USER app
 EXPOSE 8080
 # 2GB 서버에 dev·운영·Postgres가 같이 뜨므로 메모리를 나눠 쓴다.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

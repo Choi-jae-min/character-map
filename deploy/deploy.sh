@@ -4,6 +4,8 @@
 # 2) Postgres를 켜고, 환경별 DB 사용자·데이터베이스가 없으면 만든다
 # 3) Caddy 설정(dev 잠금, 운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
 set -euo pipefail
+# cron·SSM에서 실행돼도 snap으로 깐 aws를 찾게
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
 ENV="${1:?사용법: ./deploy.sh dev|prod}"
 [[ "$ENV" == dev || "$ENV" == prod ]] || { echo "dev 또는 prod만 돼요" >&2; exit 1; }
 cd "$(dirname "$0")"
@@ -70,7 +72,11 @@ docker compose --profile "$ENV" up -d "backend-$ENV"
 
 # Caddy 켜기 (이미 켜져 있으면 설정만 다시 읽기)
 docker compose up -d caddy
-docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null
+for i in $(seq 1 10); do
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && break
+  [[ $i == 10 ]] && { echo "Caddy 설정 다시 읽기 실패" >&2; docker compose logs --tail 30 caddy >&2; exit 1; }
+  sleep 2
+done
 
 docker image prune -f >/dev/null
 echo "backend-$ENV 배포 완료"

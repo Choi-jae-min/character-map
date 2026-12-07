@@ -3,6 +3,8 @@
 # 보관 기간(30일)은 S3 버킷의 수명 주기 규칙으로 정한다.
 # 되살리기: aws s3 cp s3://버킷/prod/날짜.dump - | docker compose exec -T postgres pg_restore -U postgres -d charactermap_prod --clean
 set -euo pipefail
+# cron·SSM에서 실행돼도 snap으로 깐 aws를 찾게
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
 cd "$(dirname "$0")"
 set -a; . env/shared.env; set +a
 : "${BACKUP_BUCKET:?/charactermap/shared/BACKUP_BUCKET 가 없어요}"
