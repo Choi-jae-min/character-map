@@ -59,10 +59,16 @@
 
 ```
 backend/src/main/java/com/example/charactermap
-├── domain/   Work(작품, 소속 목록) → Snapshot(시점) → RelationLine(관계 한 줄: 색·별표·상태)
-│                                              → CharacterCard(인물 카드: 위치, 설명, 뱃지, 소속, 주요 인물, 사진)
-├── service/  MapService (저장·조회·시점 복사), SampleData (예시 데이터)
-└── web/      MapController (REST API), Dtos
+├── domain/       엔티티: Work(작품, 소속 목록) → Snapshot(시점)
+│                 → RelationLine(관계 한 줄: 색·별표·상태), CharacterCard(인물 카드), Affiliation(소속)
+├── repository/   WorkRepository, SnapshotRepository, AffiliationRepository (getOrThrow: 없으면 404)
+├── service/      WorkService(작품), SnapshotService(시점·복사), RelationService(관계 목록),
+│                 CardService(인물 카드·위치·사진), AffiliationService(소속)
+├── web/          WorkController, SnapshotController, CardController, AffiliationController,
+│   │             ApiExceptionHandler (오류를 {detail} 응답으로)
+│   └── dto/      응답 모양(WorkDetail, SnapshotDetail, CardDto, RelationDto …)과 요청 모양(Requests)
+├── common/       NotFoundException, BadRequestException
+└── config/       SampleData (DB가 비었을 때 예시 작품)
 
 frontend/src
 ├── palette.ts        관계 색 견본 8개(색 이름으로 저장), 주요 관계만 색 규칙, 대비 검사

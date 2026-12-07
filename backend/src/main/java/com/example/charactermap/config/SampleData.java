@@ -1,7 +1,13 @@
-package com.example.charactermap.service;
+package com.example.charactermap.config;
 
-import com.example.charactermap.domain.WorkRepository;
-import com.example.charactermap.web.Dtos.*;
+import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.service.AffiliationService;
+import com.example.charactermap.service.CardService;
+import com.example.charactermap.service.RelationService;
+import com.example.charactermap.service.WorkService;
+import com.example.charactermap.web.dto.RelationDto;
+import com.example.charactermap.web.dto.Requests.UpdateCard;
+import com.example.charactermap.web.dto.WorkDetail;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,23 +46,24 @@ public class SampleData {
     };
 
     @Bean
-    ApplicationRunner seed(WorkRepository works, MapService service) {
+    ApplicationRunner seed(WorkRepository works, WorkService workService, RelationService relationService,
+                          CardService cardService, AffiliationService affiliationService) {
         return args -> {
             if (works.count() > 0) return;
-            WorkDetail w = service.createWork("검은 탑의 서기관 (예시)", "1부 끝");
+            WorkDetail w = workService.create("검은 탑의 서기관 (예시)", "1부 끝");
             Long snap = w.snapshots().get(0).id();
             List<RelationDto> rels = new ArrayList<>();
             for (String[] r : RELATIONS) {
                 rels.add(new RelationDto(r[0], r[2], r[1], r[3], r[4], r[5].equals("star"), r[6]));
             }
-            service.replaceRelations(snap, rels);
+            relationService.replaceAll(snap, rels);
             Map<String, Long> affIds = new HashMap<>();
             for (String[] c : CARDS) {
                 List<Long> ids = new ArrayList<>();
                 for (String a : c[1].split(",")) {
-                    ids.add(affIds.computeIfAbsent(a, n -> service.addAffiliation(w.id(), n).id()));
+                    ids.add(affIds.computeIfAbsent(a, n -> affiliationService.add(w.id(), n).id()));
                 }
-                service.updateCard(snap, new UpdateCard(c[0], c[3], c[2], null, ids));
+                cardService.update(snap, new UpdateCard(c[0], c[3], c[2], null, ids));
             }
         };
     }
