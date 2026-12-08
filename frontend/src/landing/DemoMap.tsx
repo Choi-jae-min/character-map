@@ -1,5 +1,5 @@
 import { colorOf, ENDED, PLAIN, type Mode } from '../palette'
-import { LOOKS, Portrait } from './Portrait'
+import { hasPortrait, Portrait } from './Portrait'
 
 // 랜딩 전용 예시 관계도. 실제 앱과 같은 규칙(주요 관계만 색, 나머지 진회색, 끝난 관계 연회색, 점선 = 비밀)으로 그린다.
 export interface DemoPerson {
@@ -115,7 +115,7 @@ export function DemoMap({ id, mode, w, h, people, rels }: { id: string; mode: Mo
         return (
           <g key={p.n} transform={`translate(${p.x - b.w / 2},${p.y - b.h / 2})`} opacity={p.dead ? 0.55 : 1} style={p.dead ? { filter: 'grayscale(1)' } : undefined}>
             <rect width={b.w} height={b.h} rx="16" fill={t.card} stroke={p.main ? t.ink : t.line} strokeWidth={p.main ? 2 : 1} />
-            {LOOKS[p.n] ? (
+            {hasPortrait(p.n) ? (
               <Portrait name={p.n} x={9} y={(b.h - th) / 2} size={th} />
             ) : (
               <>
