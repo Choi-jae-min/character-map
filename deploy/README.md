@@ -74,6 +74,15 @@ Settings → Environments 에 `dev`, `prod`를 만들고, `prod`에는 "Required
 GitHub 내 프로필 → Packages → `character-map-backend` → Package settings → Change visibility → **Public**.
 그다음 Actions에서 "백엔드 배포"를 다시 실행하면 돼요. (저장소가 공개라 이미지도 공개해도 괜찮아요. 비밀번호는 이미지에 없어요)
 
+## 프론트 (Vercel)
+프론트는 Vercel이 올리고, 화면에서 부르는 `/api/...` 요청은 Vercel이 EC2 dev 서버로 넘겨요 ([`frontend/vercel.json`](../frontend/vercel.json)).
+같은 주소에서 오가는 요청이라 CORS 설정이 필요 없고, dev 잠금 창도 Vercel 주소에서 그대로 떠요.
+
+1. [vercel.com](https://vercel.com)에 GitHub로 가입 → Add New → Project → `character-map` 저장소 Import
+2. **Root Directory**를 `frontend`로 바꾸기 (나머지는 vercel.json이 정해요) → Deploy
+3. Settings → Git에서 develop에 올라오는 것도 미리보기 주소로 배포돼요. 미리보기 주소는 Vercel 로그인한 본인만 볼 수 있어요
+4. 운영(main)은 로그인 기능이 들어간 뒤 운영 서버 주소로 바꿔요
+
 ## 평소에
 - develop에 머지 → 몇 분 뒤 `https://DEV_HOST` 에 반영
 - Actions 탭에서 "백엔드 배포"를 직접 다시 돌릴 수도 있어요 (Run workflow)
