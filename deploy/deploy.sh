@@ -61,14 +61,14 @@ if [[ "$ENV" == dev ]]; then
   printf 'basic_auth {\n\t%s %s\n}\n' "$BASIC_AUTH_USER" "$hash" > env/caddy/dev-auth.caddy
 else
   : "${PROD_HOST:?/charactermap/shared/PROD_HOST 가 없어요}"
-  printf '%s {\n\treverse_proxy backend-prod:8080\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
+  printf '%s {\n\thandle /api/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle {\n\t\treverse_proxy web-prod:80\n\t}\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
 fi
 [[ -f env/caddy/dev-auth.caddy ]] || printf 'respond "dev 준비 중" 503\n' > env/caddy/dev-auth.caddy
 chmod 644 env/caddy/*.caddy; chmod 755 env/caddy
 
-# 새 이미지로 백엔드 바꾸기
-docker compose --profile "$ENV" pull "backend-$ENV"
-docker compose --profile "$ENV" up -d "backend-$ENV"
+# 새 이미지로 백엔드·화면 바꾸기
+docker compose --profile "$ENV" pull "backend-$ENV" "web-$ENV"
+docker compose --profile "$ENV" up -d "backend-$ENV" "web-$ENV"
 
 # Caddy 켜기 (이미 켜져 있으면 설정만 다시 읽기)
 docker compose up -d caddy
@@ -79,4 +79,4 @@ for i in $(seq 1 10); do
 done
 
 docker image prune -f >/dev/null
-echo "backend-$ENV 배포 완료"
+echo "backend-$ENV, web-$ENV 배포 완료"

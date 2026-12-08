@@ -1,0 +1,18 @@
+# 화면 전용 컨테이너 안의 설정. HTTPS·잠금은 앞단 Caddy가 맡는다.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	# vite가 만든 파일 이름에 해시가 붙어 있어서 오래 캐시해도 된다.
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	@notAssets not path /assets/*
+	header @notAssets Cache-Control "no-cache"
+
+	try_files {path} /index.html
+	file_server
+}
