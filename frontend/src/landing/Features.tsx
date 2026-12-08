@@ -1,3 +1,4 @@
+import type React from 'react'
 import { colorOf, PLAIN, type Mode } from '../palette'
 
 // 랜딩 기능 소개 4칸. 칸마다 그 기능이 실제로 어떻게 보이는지 작은 그림을 같이 둔다.
@@ -7,7 +8,7 @@ export function Features({ mode }: { mode: Mode }) {
   const plain = PLAIN[mode]
   return (
     <section className="l-feats" aria-label="Castmap으로 할 수 있는 것">
-      <article>
+      <article style={{ '--c': colorOf('blue', mode) } as React.CSSProperties}>
         <div className="f-pic f-write" aria-hidden="true">
           <div className="f-input">
             카엘 → 이서하 : <b>짝사랑</b>
@@ -27,7 +28,7 @@ export function Features({ mode }: { mode: Mode }) {
         <p>"카엘 → 이서하 : 짝사랑"처럼 한 줄씩 적으면 인물 카드와 선이 알아서 자리를 잡아요.</p>
       </article>
 
-      <article>
+      <article style={{ '--c': colorOf('pink', mode) } as React.CSSProperties}>
         <div className="f-pic f-star" aria-hidden="true">
           {[
             { l: '짝사랑', c: pink, w: 3, star: true },
@@ -49,7 +50,7 @@ export function Features({ mode }: { mode: Mode }) {
         <p>별표를 친 관계만 색을 입히고 나머지는 회색으로 둬서, 인물이 많아도 큰 줄기가 먼저 보여요.</p>
       </article>
 
-      <article>
+      <article style={{ '--c': colorOf('purple', mode) } as React.CSSProperties}>
         <div className="f-pic f-snaps" aria-hidden="true">
           <span className="f-snap s1">1부 중반 · 40화</span>
           <span className="f-snap s2">1부 끝 · 82화</span>
@@ -61,7 +62,7 @@ export function Features({ mode }: { mode: Mode }) {
         <p>새 시점은 앞 시점을 복사해서 시작해요. 바뀐 관계만 고치면 이전 시점의 관계도는 그대로 남아요.</p>
       </article>
 
-      <article>
+      <article style={{ '--c': colorOf('teal', mode) } as React.CSSProperties}>
         <div className="f-pic f-export" aria-hidden="true">
           <div className="f-sheet">
             <svg viewBox="0 0 200 70" className="f-sheet-map">
