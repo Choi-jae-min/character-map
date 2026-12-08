@@ -27,7 +27,9 @@ interface Props {
 export function Header(p: Props) {
   return (
     <header>
-      <h1>등장인물 관계도</h1>
+      <h1>
+        <a href="/" className="home-link">Castmap</a>
+      </h1>
       {p.work && (
         <div className="work">
           <input
