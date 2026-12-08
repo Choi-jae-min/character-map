@@ -2,7 +2,7 @@
 .landing main { overflow: visible; }
 .landing { min-height: 100%; max-width: 1240px; margin: 0 auto; padding: 0 40px; }
 .landing .l-head { padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; height: 76px; }
-.l-logo { font: 700 25px var(--font-title); color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+.l-logo { font: var(--font-title-weight) 26px var(--font-title); color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
 .l-head nav { display: flex; gap: 8px; }
 .l-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -15,7 +15,7 @@
 .l-btn:focus-visible, .l-stop:focus-visible, .l-logo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .l-hero { display: grid; grid-template-columns: 340px 1fr; gap: 48px; align-items: center; padding: 32px 0 80px; }
-.l-hero h1 { font: 700 44px/1.3 var(--font-title); letter-spacing: -0.02em; margin: 0 0 20px; word-break: keep-all; }
+.l-hero h1 { font: var(--font-title-weight) 46px/1.3 var(--font-title); letter-spacing: -0.01em; margin: 0 0 20px; word-break: keep-all; }
 .l-lead { color: var(--mute); font-size: 17px; line-height: 1.7; margin: 0 0 32px; word-break: keep-all; }
 .l-cta { display: flex; gap: 10px; }
 
@@ -48,7 +48,7 @@
 .l-feats p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.65; word-break: keep-all; }
 
 .l-end { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 72px 0 88px; border-top: 1px solid var(--line); }
-.l-end h2 { font: 700 30px/1.35 var(--font-title); margin: 0; word-break: keep-all; }
+.l-end h2 { font: var(--font-title-weight) 32px/1.35 var(--font-title); margin: 0; word-break: keep-all; }
 .l-foot { padding: 24px 0 40px; color: var(--mute); font-size: 13px; }
 
 @media (max-width: 1000px) {

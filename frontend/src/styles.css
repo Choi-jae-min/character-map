@@ -17,9 +17,10 @@
   --danger: #c9302c;
   --shadow: 0 1px 2px rgb(20 20 40 / 0.06), 0 8px 22px rgb(20 20 40 / 0.08);
 
-  /* 글꼴은 아직 정하지 않았다 (2장). 바꿀 때는 이 두 줄만 고친다. */
-  --font-title: 'Gowun Batang', serif;
-  --font-body: 'Noto Sans KR', system-ui, sans-serif;
+  /* 글꼴 (DESIGN.md 2장). 바꿀 때는 이 세 줄만 고친다. 제목 글꼴(배민 주아)은 굵기가 하나뿐이라 굵기도 변수로 둔다. */
+  --font-title: 'Jua', 'Pretendard Variable', sans-serif;
+  --font-title-weight: 400;
+  --font-body: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -69,7 +70,7 @@ input, select, textarea { font-size: 16px; } /* 휴대폰 확대 방지 */
 
 /* ---- 머리줄 ---- */
 header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
-h1 { font: 700 24px/1.05 var(--font-title); letter-spacing: -0.02em; margin: 0; }
+h1 { font: var(--font-title-weight) 24px/1.05 var(--font-title); letter-spacing: -0.02em; margin: 0; }
 .home-link { color: inherit; text-decoration: none; border-radius: 6px; }
 .home-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .work-title { font-weight: 500; font-size: 16px; background: transparent; border: 0; border-bottom: 1px dashed var(--line); padding: 4px 2px; width: 14em; }
@@ -238,7 +239,7 @@ dialog.bulk textarea { width: 100%; min-height: 320px; resize: vertical; font-si
 .export-map { position: relative; overflow: hidden; }
 .export-foot { display: flex; align-items: center; gap: 14px; padding: 18px 32px; border-top: 1px solid var(--line); background: var(--card); }
 .export-foot > * { flex: none; white-space: nowrap; }
-.export-foot b { font: 700 22px var(--font-title); }
+.export-foot b { font: var(--font-title-weight) 22px var(--font-title); }
 .export-foot .pill { height: auto; padding: 4px 12px; }
 .export-foot .mute { font-size: 13px; }
 .export-foot { position: relative; }
