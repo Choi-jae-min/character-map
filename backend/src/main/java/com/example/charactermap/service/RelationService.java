@@ -22,6 +22,7 @@ public class RelationService {
     /** 관계 목록을 통째로 바꾼다. 관계에 나온 인물은 카드가 없으면 만든다. */
     public void replaceAll(Long snapshotId, List<RelationDto> list) {
         Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
         s.clearRelations();
         snapshots.flush();
         for (RelationDto d : list) {

@@ -1,7 +1,8 @@
 package com.example.charactermap.web;
 
 import com.example.charactermap.service.WorkService;
-import com.example.charactermap.web.dto.Requests.Title;
+import com.example.charactermap.web.dto.Requests.CreateWork;
+import com.example.charactermap.web.dto.Requests.UpdateWork;
 import com.example.charactermap.web.dto.WorkDetail;
 import com.example.charactermap.web.dto.WorkSummary;
 import jakarta.validation.Valid;
@@ -20,15 +21,16 @@ public class WorkController {
         this.works = works;
     }
 
+    /** 작품 목록. q가 있으면 제목으로 찾기 */
     @GetMapping
-    public List<WorkSummary> list() {
-        return works.list();
+    public List<WorkSummary> list(@RequestParam(required = false) String q) {
+        return works.list(q);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public WorkDetail create(@Valid @RequestBody Title body) {
-        return works.create(body.title(), "처음");
+    public WorkDetail create(@Valid @RequestBody CreateWork body) {
+        return works.create(body.title(), body.genre(), "처음");
     }
 
     @GetMapping("/{id}")
@@ -37,7 +39,7 @@ public class WorkController {
     }
 
     @PatchMapping("/{id}")
-    public WorkDetail rename(@PathVariable Long id, @Valid @RequestBody Title body) {
-        return works.rename(id, body.title());
+    public WorkDetail update(@PathVariable Long id, @Valid @RequestBody UpdateWork body) {
+        return works.update(id, body.title(), body.genre());
     }
 }

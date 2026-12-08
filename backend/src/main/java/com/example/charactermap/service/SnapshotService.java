@@ -48,6 +48,7 @@ public class SnapshotService {
     public SnapshotSummary rename(Long id, String name) {
         Snapshot s = snapshots.getOrThrow(id);
         s.setName(name.strip());
+        s.touch();
         return SnapshotSummary.of(s);
     }
 
@@ -62,7 +63,9 @@ public class SnapshotService {
 
     /** 예전 저장 방식(관계 글). 화면이 한 줄씩 저장으로 옮긴 뒤 비울 때 쓴다. */
     public void updateText(Long id, String text) {
-        snapshots.getOrThrow(id).setRelationsText(text == null ? "" : text);
+        Snapshot s = snapshots.getOrThrow(id);
+        s.setRelationsText(text == null ? "" : text);
+        s.touch();
     }
 
     // 관계 이름마다 고른 색. 지금 시점의 색이 가장 우선이고, 그다음은 나중 시점 순.

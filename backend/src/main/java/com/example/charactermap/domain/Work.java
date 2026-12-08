@@ -14,6 +14,10 @@ public class Work {
     @Column(nullable = false)
     private String title;
 
+    /** 장르 (선택). 비어 있으면 작품 둘러보기에서 "기타"로 묶는다. */
+    @Column(length = 40)
+    private String genre;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @OneToMany(mappedBy = "work", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -58,6 +62,11 @@ public class Work {
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
+    public String getGenre() { return genre; }
+    /** 빈 글자는 "장르 없음"(null)으로 저장한다. */
+    public void setGenre(String genre) { this.genre = genre == null || genre.isBlank() ? null : genre.strip(); }
+    /** 가장 나중 시점 (시점 목록의 마지막). */
+    public Snapshot latestSnapshot() { return snapshots.isEmpty() ? null : snapshots.get(snapshots.size() - 1); }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<Snapshot> getSnapshots() { return snapshots; }
     public List<Affiliation> getAffiliations() { return affiliations; }

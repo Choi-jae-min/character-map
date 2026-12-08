@@ -50,7 +50,7 @@ public class SampleData {
                           CardService cardService, AffiliationService affiliationService) {
         return args -> {
             if (works.count() > 0) return;
-            WorkDetail w = workService.create("검은 탑의 서기관 (예시)", "1부 끝");
+            WorkDetail w = workService.create("검은 탑의 서기관 (예시)", "판타지", "1부 끝");
             Long snap = w.snapshots().get(0).id();
             List<RelationDto> rels = new ArrayList<>();
             for (String[] r : RELATIONS) {
