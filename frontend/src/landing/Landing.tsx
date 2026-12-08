@@ -52,6 +52,9 @@ export default function Landing() {
             <button type="button" className="l-btn l-square" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
               {mode === 'dark' ? <SunIcon /> : <MoonIcon />}
             </button>
+            <a className="l-btn" href="/works">
+              둘러보기
+            </a>
             <a className="l-btn" href={MAP_PATH}>
               내 관계도
             </a>
