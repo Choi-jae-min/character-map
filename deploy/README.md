@@ -43,6 +43,7 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 - IAM → 역할 만들기 → "사용자 지정 신뢰 정책"에 [`github-deploy-trust.json`](github-deploy-trust.json) (`ACCOUNT_ID`를 내 AWS 계정 번호로)
 - 인라인 정책에 [`github-deploy-policy.json`](github-deploy-policy.json) (`ACCOUNT_ID`, `INSTANCE_ID`를 바꿔서)
 - 만든 역할의 ARN을 복사해 두기 (7번에서 씀)
+- 참고: GitHub는 신원 값(sub)을 `repo:소유자@계정번호/저장소@저장소번호:...` 형식으로 보내요. 이름이 아니라 번호로 묶여서 이름이 바뀌어도 안전해요. 거절되면 CloudTrail의 `AssumeRoleWithWebIdentity` 이벤트에서 실제 값을 확인하세요
 
 ### 5. Parameter Store 값 (Systems Manager → 파라미터 스토어, 서울 리전)
 비밀번호는 영문·숫자로 길게, 작은따옴표(`'`)는 빼 주세요.

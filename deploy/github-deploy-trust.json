@@ -7,7 +7,7 @@
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-        "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Choi-jae-min/character-map:environment:*" }
+        "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Choi-jae-min@129919643/character-map@1483073081:*" }
       }
     }
   ]
