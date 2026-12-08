@@ -135,8 +135,16 @@ export default function App() {
         const list = await api.works()
         setWorks(list)
         if (list.length === 0) return
+        // 둘러보기에서 넘어오면 /map?work=번호 로 그 작품을 연다. 주소는 /map 으로 되돌려 둔다.
+        // (개발 모드에서 이 효과가 두 번 돌아도 같은 작품을 열도록 '마지막으로 연 작품'에 먼저 적는다)
+        const asked = new URLSearchParams(window.location.search).get('work')
+        if (asked) {
+          localStorage.setItem(WORK_KEY, asked)
+          history.replaceState(null, '', window.location.pathname)
+        }
         const last = Number(localStorage.getItem(WORK_KEY))
-        await openWork(await api.work((list.find((w) => w.id === last) ?? list[0]).id))
+        const pick = list.find((w) => w.id === last) ?? list[0]
+        await openWork(await api.work(pick.id))
       } catch {
         setLoadError('서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.')
       }
