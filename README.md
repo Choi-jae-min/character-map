@@ -29,7 +29,7 @@
    npm install
    npm run dev
    ```
-3. 브라우저에서 http://localhost:5173 을 열어요.
+3. 브라우저에서 http://localhost:5173 을 열면 홈 화면이 나와요. 작품을 고르면 그 작품의 관계도(`/maps/{id}`)로 가요.
 
 ## DB와 환경
 
@@ -49,6 +49,11 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
   DB_USERNAME=charactermap DB_PASSWORD=charactermap ./gradlew bootRun
 ```
 표는 처음 켤 때 자동으로 만들어져요. 사진은 Postgres에선 `bytea` 칸에 들어가요.
+
+## 화면
+
+- **홈** (`/`): 작품 검색(있는 작품을 먼저 고르고 없을 때만 새로 만들기), 내 관계도 목록(최근에 고친 순, 인물·관계·작품 수), 작품 둘러보기(장르별). 자세한 구성은 [디자인 규칙 14장](docs/DESIGN.md).
+- **관계도** (`/maps/{작품 id}`, `?s={시점 id}`로 시점 고르기): 아래 "쓰는 법"의 편집 화면이에요. 머리줄의 앱 이름을 누르면 홈으로 가요.
 
 ## 쓰는 법
 
@@ -81,15 +86,22 @@ backend/src/main/java/com/example/charactermap
 ├── domain/       엔티티: Work(작품, 소속 목록) → Snapshot(시점)
 │                 → RelationLine(관계 한 줄: 색·별표·상태), CharacterCard(인물 카드), Affiliation(소속)
 ├── repository/   WorkRepository, SnapshotRepository, AffiliationRepository (getOrThrow: 없으면 404)
-├── service/      WorkService(작품), SnapshotService(시점·복사), RelationService(관계 목록),
+├── service/      WorkService(작품·찾기·장르), HomeService(홈 내 관계도·숫자), SnapshotService(시점·복사), RelationService(관계 목록),
 │                 CardService(인물 카드·위치·사진), AffiliationService(소속)
-├── web/          WorkController, SnapshotController, CardController, AffiliationController,
+├── web/          HomeController, WorkController, SnapshotController, CardController, AffiliationController,
 │   │             ApiExceptionHandler (오류를 {detail} 응답으로)
 │   └── dto/      응답 모양(WorkDetail, SnapshotDetail, CardDto, RelationDto …)과 요청 모양(Requests)
 ├── common/       NotFoundException, BadRequestException
 └── config/       SampleData (DB가 비었을 때 예시 작품)
 
 frontend/src
+├── main.tsx          주소에 따라 홈 / 관계도 화면 고르기
+├── router.tsx        작은 주소 이동 (/, /maps/{id}), Link
+├── App.tsx           관계도 편집 화면
+├── home/             홈 화면: Home, SiteHeader, WorkSearch, HeroMap, TypedLine, Ribbon, MyMaps,
+│                     PopularMaps·FreshSnapshots(숨김), BrowseWorks, home.css
+├── features.ts       아직 숨겨 둔 홈 섹션 켜고 끄기
+├── genres.ts         장르 추천 목록, "기타"
 ├── palette.ts        관계 색 견본 8개(색 이름으로 저장), 주요 관계만 색 규칙, 대비 검사
 ├── theme.ts          다크 모드 (기기 설정 → 사용자가 고른 값 기억)
 ├── geometry.ts       관계선 모양: 휘기, 카드 돌아가기, 3개 이상 합치기, 이름표 비키기
@@ -105,8 +117,9 @@ frontend/src
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET / POST | /api/works | 작품 목록 / 만들기 `{title}` |
-| GET / PATCH | /api/works/{id} | 작품(시점·소속 목록) / 이름 바꾸기 |
+| GET | /api/home | 홈 내 관계도 목록(최근에 고친 순)과 숫자(인물·관계·작품) |
+| GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·관계도 수·최근 시점 포함) / 만들기 `{title, genre?}` |
+| GET / PATCH | /api/works/{id} | 작품(시점·소속 목록) / 고치기 `{title?, genre?}` (genre `""`는 장르 지우기) |
 | POST | /api/works/{id}/snapshots | 새 시점 `{name, copyFrom}` (copyFrom 시점을 복사) |
 | GET / PATCH | /api/snapshots/{id} | 시점의 관계·인물 카드 / 이름 바꾸기 |
 | PUT | /api/snapshots/{id}/relations | 관계 목록 통째로 저장 |
@@ -125,7 +138,7 @@ frontend/src
 
 다음 순서 (2026-12-08 결정, 자세한 건 [운영 정책 12장](docs/POLICY.md)). 로그인은 마지막에 붙이고, 그 전까지는 모든 사용자가 로그인된 상태라고 가정하고 만들어요.
 
-5. 홈 화면·내 관계도 목록, 이미지 내보내기 "사진 넣기" 선택, 변경 기록·되돌리기
+5. 홈 화면·내 관계도 목록 ✅, 이미지 내보내기 "사진 넣기" 선택, 변경 기록·되돌리기
 6. 공개 범위, 복사해 가기
 7. 작품 페이지, 수정 제안, 공동 편집자, 신고
 8. 로그인과 권한(주인·공동 편집자)

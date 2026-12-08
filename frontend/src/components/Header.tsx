@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Mode } from '../palette'
-import type { WorkDetail } from '../types'
+import type { WorkDetail, WorkSummary } from '../types'
+import { genreOptions } from '../genres'
+import { Link } from '../router'
 import { ChevronIcon, DownloadIcon, MoonIcon, SunIcon } from './icons'
-
-export type WorkSummary = { id: number; title: string }
 
 interface Props {
   work: WorkDetail | null
   works: WorkSummary[]
   onOpenWork: (id: number) => void
-  onNewWork: (title: string) => void
+  onNewWork: (title: string, genre: string) => void
+  onChangeGenre: (genre: string) => void
   snapId: number | null
   snapName: string
   saveText: string
@@ -27,7 +28,11 @@ interface Props {
 export function Header(p: Props) {
   return (
     <header>
-      <h1>등장인물 관계도</h1>
+      <h1>
+        <Link to="/" className="home-link" title="홈으로">
+          등장인물 관계도
+        </Link>
+      </h1>
       {p.work && (
         <div className="work">
           <input
@@ -86,11 +91,13 @@ function useMenu() {
 function WorkPicker(p: Props & { work: WorkDetail }) {
   const { open, setOpen, box } = useMenu()
   const [title, setTitle] = useState('')
+  const [genre, setGenre] = useState('')
   const create = (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return
-    p.onNewWork(title.trim())
+    p.onNewWork(title.trim(), genre)
     setTitle('')
+    setGenre('')
     setOpen(false)
   }
   return (
@@ -118,10 +125,31 @@ function WorkPicker(p: Props & { work: WorkDetail }) {
               </li>
             ))}
           </ul>
+          <datalist id="genre-options">
+            {genreOptions(p.works).map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+          <label className="field">
+            <span className="mute small">이 작품 장르 (선택)</span>
+            <input
+              key={`${p.work.id}:${p.work.genre ?? ''}`}
+              list="genre-options"
+              placeholder="예: 판타지"
+              maxLength={40}
+              defaultValue={p.work.genre ?? ''}
+              onBlur={(e) => p.onChangeGenre(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            />
+          </label>
           <form onSubmit={create} className="field">
             <label>
               <span className="mute small">새 작품 (빈 관계도로 시작해요)</span>
               <input placeholder="작품 이름" value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label>
+              <span className="mute small">장르 (선택)</span>
+              <input list="genre-options" placeholder="예: 판타지" maxLength={40} value={genre} onChange={(e) => setGenre(e.target.value)} />
             </label>
             <button type="submit" className="primary" disabled={!title.trim()}>
               새 작품 만들기

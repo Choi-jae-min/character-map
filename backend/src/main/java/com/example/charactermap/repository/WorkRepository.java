@@ -9,6 +9,8 @@ import java.util.List;
 public interface WorkRepository extends JpaRepository<Work, Long> {
     List<Work> findAllByOrderByCreatedAtAsc();
 
+    List<Work> findByTitleContainingIgnoreCaseOrderByCreatedAtAsc(String q);
+
     default Work getOrThrow(Long id) {
         return findById(id).orElseThrow(() -> new NotFoundException("작품이 없어요: " + id));
     }

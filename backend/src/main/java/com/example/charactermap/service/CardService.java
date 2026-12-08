@@ -32,6 +32,7 @@ public class CardService {
 
     public CardDto update(Long snapshotId, UpdateCard body) {
         Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
         CharacterCard c = s.card(body.name().strip());
         c.setDescription(body.description());
         c.setBadges(body.badges());
@@ -48,30 +49,38 @@ public class CardService {
     /** 인물을 지우면 그 인물이 나오는 관계도 함께 지운다. */
     public void delete(Long snapshotId, String name) {
         Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
         s.getRelations().removeIf(r -> r.getFromName().equals(name) || r.getToName().equals(name));
         s.getCards().removeIf(c -> c.getName().equals(name));
     }
 
     public void savePositions(Long snapshotId, List<Position> positions) {
         Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
         for (Position p : positions) s.card(p.name()).moveTo(p.x(), p.y());
     }
 
     public void clearPositions(Long snapshotId) {
-        snapshots.getOrThrow(snapshotId).getCards().forEach(c -> c.moveTo(null, null));
+        Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
+        s.getCards().forEach(c -> c.moveTo(null, null));
     }
 
     public int savePhoto(Long snapshotId, String name, byte[] bytes, String type) {
         if (bytes == null || bytes.length == 0) throw new BadRequestException("이미지가 비어 있어요.");
         if (bytes.length > MAX_PHOTO_BYTES) throw new BadRequestException("이미지가 너무 커요 (2MB까지).");
         if (type == null || !type.startsWith("image/")) throw new BadRequestException("이미지 파일만 올릴 수 있어요.");
-        CharacterCard c = snapshots.getOrThrow(snapshotId).card(name);
+        Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
+        CharacterCard c = s.card(name);
         c.setPhoto(bytes, type);
         return c.getPhotoVersion();
     }
 
     public void deletePhoto(Long snapshotId, String name) {
-        snapshots.getOrThrow(snapshotId).findCard(name).ifPresent(c -> c.setPhoto(null, null));
+        Snapshot s = snapshots.getOrThrow(snapshotId);
+        s.touch();
+        s.findCard(name).ifPresent(c -> c.setPhoto(null, null));
     }
 
     @Transactional(readOnly = true)

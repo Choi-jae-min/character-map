@@ -1,6 +1,7 @@
 package com.example.charactermap.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -9,6 +10,12 @@ public final class Requests {
     private Requests() {}
 
     public record Title(@NotBlank String title) {}
+
+    /** 새 작품. 장르는 선택. */
+    public record CreateWork(@NotBlank String title, @Size(max = 40) String genre) {}
+
+    /** 작품 고치기. 보낸 칸만 바꾼다. title은 비울 수 없고, genre를 ""로 보내면 장르를 지운다. */
+    public record UpdateWork(String title, @Size(max = 40) String genre) {}
 
     public record Name(@NotBlank String name) {}
 

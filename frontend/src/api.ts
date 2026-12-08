@@ -1,4 +1,4 @@
-import type { Affiliation, Card, Point, Relation, SnapshotDetail, WorkDetail } from './types'
+import type { Affiliation, Card, HomeData, Point, Relation, SnapshotDetail, WorkDetail, WorkSummary } from './types'
 
 async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
   const res = await fetch(url, {
@@ -24,10 +24,13 @@ const q = (name: string) => `name=${encodeURIComponent(name)}`
 export type CardUpdate = Pick<Card, 'name' | 'description' | 'badges' | 'main' | 'affiliations'>
 
 export const api = {
-  works: () => call<{ id: number; title: string }[]>('GET', '/api/works'),
+  home: () => call<HomeData>('GET', '/api/home'),
+  works: (q?: string) => call<WorkSummary[]>('GET', q?.trim() ? `/api/works?q=${encodeURIComponent(q.trim())}` : '/api/works'),
   work: (id: number) => call<WorkDetail>('GET', `/api/works/${id}`),
-  createWork: (title: string) => call<WorkDetail>('POST', '/api/works', { title }),
+  createWork: (title: string, genre?: string | null) => call<WorkDetail>('POST', '/api/works', { title, genre: genre?.trim() || null }),
   renameWork: (id: number, title: string) => call<WorkDetail>('PATCH', `/api/works/${id}`, { title }),
+  /** 장르 바꾸기. 빈 글자면 장르를 지운다. */
+  setGenre: (id: number, genre: string) => call<WorkDetail>('PATCH', `/api/works/${id}`, { genre: genre.trim() }),
 
   createSnapshot: (workId: number, name: string, copyFrom: number | null) =>
     call<{ id: number; name: string }>('POST', `/api/works/${workId}/snapshots`, { name, copyFrom }),

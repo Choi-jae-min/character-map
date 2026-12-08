@@ -3,6 +3,7 @@ package com.example.charactermap.domain;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,6 +28,9 @@ public class Snapshot {
     // H2에선 긴 문자열, Postgres에선 text로 만들어진다.
     @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     private String relationsText = "";
+
+    /** 마지막으로 고친 때. 홈 화면 "내 관계도"를 최근에 고친 순서로 보여 줄 때 쓴다. 예전 행은 비어 있다. */
+    private LocalDateTime updatedAt = LocalDateTime.now();
 
     @OneToMany(mappedBy = "snapshot", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CharacterCard> cards = new ArrayList<>();
@@ -71,11 +75,23 @@ public class Snapshot {
 
     public void clearRelations() { relations.clear(); }
 
+    /** 관계·카드·이름을 고칠 때 부른다. */
+    public void touch() { updatedAt = LocalDateTime.now(); }
+
+    /** 관계도에 나오는 인물 수 (카드가 있거나 관계에 나온 이름). */
+    public int peopleCount() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (CharacterCard c : cards) names.add(c.getName());
+        for (RelationLine r : relations) { names.add(r.getFromName()); names.add(r.getToName()); }
+        return names.size();
+    }
+
     public Long getId() { return id; }
     public Work getWork() { return work; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public int getSortOrder() { return sortOrder; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
     public String getRelationsText() { return relationsText; }
     public void setRelationsText(String relationsText) { this.relationsText = relationsText; }
     public List<CharacterCard> getCards() { return cards; }

@@ -253,3 +253,6 @@ dialog.bulk textarea { width: 100%; min-height: 320px; resize: vertical; font-si
   .head-actions { margin-left: 0; }
   .legend { display: none; }
 }
+
+/* 머리줄 제목은 홈으로 가는 링크 */
+h1 .home-link { color: inherit; text-decoration: none; }

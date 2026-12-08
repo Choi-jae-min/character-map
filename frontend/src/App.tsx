@@ -8,9 +8,10 @@ import { personDim, relDim, type Focus } from './look'
 import { suggestColor, ENDED, PLAIN } from './palette'
 import { useTheme } from './theme'
 import { exportPng } from './exportImage'
-import type { Affiliation, Card, Direction, Point, Relation, SnapshotDetail, WorkDetail } from './types'
+import type { Affiliation, Card, Direction, Point, Relation, SnapshotDetail, WorkDetail, WorkSummary } from './types'
 import { RelationMap } from './components/RelationMap'
-import { Header, type WorkSummary } from './components/Header'
+import { Header } from './components/Header'
+import { Link, mapPath, navigate } from './router'
 import { PersonPanel } from './components/PersonPanel'
 import { AffiliationSection } from './components/AffiliationSection'
 import { RelationList } from './components/RelationList'
@@ -20,7 +21,6 @@ import { CloseIcon } from './components/icons'
 
 type SaveState = 'saved' | 'saving' | 'error'
 const COLOR_ALL_KEY = 'character-map:color-all'
-const WORK_KEY = 'character-map:work' // 마지막으로 연 작품
 
 const emptyCard = (name: string): Card => ({
   name,
@@ -50,7 +50,8 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('이미지 변환 실패'))), 'image/jpeg', 0.85))
 }
 
-export default function App() {
+/** 관계도 편집 화면 (/maps/{workId}). 홈에서 작품을 고르면 여기로 온다. */
+export default function App({ workId, snapId }: { workId: number; snapId: number | null }) {
   const [mode, toggleTheme] = useTheme()
   const [work, setWork] = useState<WorkDetail | null>(null)
   const [works, setWorks] = useState<WorkSummary[]>([])
@@ -118,30 +119,33 @@ export default function App() {
     [],
   )
 
-  // 작품을 열면 그 작품의 마지막 시점을 보여준다
-  const openWork = useCallback(
-    async (w: WorkDetail) => {
-      setWork(w)
-      localStorage.setItem(WORK_KEY, String(w.id))
-      await applySnapshot(await api.snapshot(w.snapshots[w.snapshots.length - 1].id))
-    },
-    [applySnapshot],
-  )
-
-  // 처음 열 때: 마지막으로 연 작품(없으면 첫 작품)
+  // 주소의 작품을 연다. 시점은 주소의 ?s=, 없으면 그 작품의 마지막 시점.
   useEffect(() => {
     ;(async () => {
+      let list: WorkSummary[]
       try {
-        const list = await api.works()
-        setWorks(list)
-        if (list.length === 0) return
-        const last = Number(localStorage.getItem(WORK_KEY))
-        await openWork(await api.work((list.find((w) => w.id === last) ?? list[0]).id))
+        list = await api.works()
       } catch {
         setLoadError('서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.')
+        return
+      }
+      setWorks(list)
+      if (!list.some((w) => w.id === workId)) {
+        setLoadError('이 관계도를 찾지 못했어요.')
+        return
+      }
+      try {
+        const w = await api.work(workId)
+        setWork(w)
+        const s = w.snapshots.find((x) => x.id === snapId) ?? w.snapshots[w.snapshots.length - 1]
+        await applySnapshot(await api.snapshot(s.id))
+      } catch {
+        setLoadError('관계도를 불러오지 못했어요.')
       }
     })()
-  }, [openWork])
+    // 시점은 처음 열 때만 주소에서 읽는다 (바꿀 때는 주소만 고친다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workId, applySnapshot])
 
   // 인물 순서: 카드에 있는 순서, 관계에만 나온 인물은 뒤에
   const names = useMemo(() => {
@@ -338,21 +342,26 @@ export default function App() {
     setWorks((ws) => ws.map((w) => (w.id === work.id ? { ...w, title: title.trim() } : w)))
     track(api.renameWork(work.id, title.trim()))
   }
-  const switchWork = async (id: number) => {
-    if (work?.id === id) return
-    const w = await track(api.work(id))
-    if (w) await openWork(w)
+  const changeGenre = (genre: string) => {
+    if (!work || genre.trim() === (work.genre ?? '')) return
+    const g = genre.trim() || null
+    setWork({ ...work, genre: g })
+    setWorks((ws) => ws.map((w) => (w.id === work.id ? { ...w, genre: g } : w)))
+    track(api.setGenre(work.id, genre))
   }
-  const newWork = async (title: string) => {
-    const w = await track(api.createWork(title))
-    if (!w) return
-    setWorks((ws) => [...ws, { id: w.id, title: w.title }])
-    await openWork(w)
+  const switchWork = (id: number) => {
+    if (work?.id !== id) navigate(mapPath(id))
+  }
+  const newWork = async (title: string, genre: string) => {
+    const w = await track(api.createWork(title, genre))
+    if (w) navigate(mapPath(w.id))
   }
   const switchSnapshot = async (id: number) => {
-    if (snap?.id === id) return
+    if (snap?.id === id || !work) return
     const s = await track(api.snapshot(id))
-    if (s) await applySnapshot(s)
+    if (!s) return
+    navigate(mapPath(work.id, id), { replace: true })
+    await applySnapshot(s)
   }
   const newSnapshot = async (name: string) => {
     if (!work || !snap) return
@@ -400,6 +409,7 @@ export default function App() {
         mode={mode}
         onToggleTheme={toggleTheme}
         onRenameWork={renameWork}
+        onChangeGenre={changeGenre}
         onSwitch={switchSnapshot}
         onNewSnapshot={newSnapshot}
         onRenameSnapshot={renameSnapshot}
@@ -408,7 +418,13 @@ export default function App() {
       />
       <main className="grid-bg">
         {loadError ? (
-          <div className="empty">{loadError}</div>
+          <div className="empty">
+            <p>
+              {loadError}
+              <br />
+              <Link to="/">홈으로 가기</Link>
+            </p>
+          </div>
         ) : names.length === 0 ? (
           <div className="empty">오른쪽 관계 목록에서 관계를 추가하면 여기에 관계도가 그려져요.</div>
         ) : (

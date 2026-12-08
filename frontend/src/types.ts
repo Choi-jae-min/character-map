@@ -42,8 +42,36 @@ export interface SnapshotDetail {
 export interface WorkDetail {
   id: number
   title: string
+  genre: string | null
   snapshots: { id: number; name: string }[]
   affiliations: Affiliation[]
 }
 
 export type Point = { x: number; y: number }
+
+/** 작품 목록·검색 한 줄. mapCount는 공유가 생기기 전까지 늘 1. */
+export interface WorkSummary {
+  id: number
+  title: string
+  genre: string | null
+  mapCount: number
+  latestSnapshot: string | null
+}
+
+/** 홈 "내 관계도" 카드 하나: 작품과 그 작품에서 최근에 고친 시점. */
+export interface MyMap {
+  workId: number
+  title: string
+  genre: string | null
+  snapshotId: number
+  snapshotName: string
+  people: number
+  relations: number
+  updatedAt: string
+  visibility: 'private' | 'link' | 'public'
+}
+
+export interface HomeData {
+  stats: { people: number; relations: number; works: number }
+  maps: MyMap[]
+}
