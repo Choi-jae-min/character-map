@@ -4,9 +4,10 @@ develop에 머지되면 GitHub Actions가 백엔드 이미지를 만들어 EC2�
 운영(main)은 로그인 기능이 머지된 뒤에 켜요.
 
 ```
-GitHub Actions ──(이미지)──▶ ghcr.io ──▶ EC2
+GitHub Actions ──(백엔드·화면 이미지)──▶ ghcr.io ──▶ EC2
       └──(SSM Run Command: "deploy.sh dev")──▶ EC2  (22번 포트를 열 필요 없음)
-                                        ├─ caddy        :443  HTTPS, dev 비밀번호 잠금
+                                        ├─ caddy        :443  HTTPS, dev 비밀번호 잠금, /api → 백엔드 / 나머지 → 화면
+                                        ├─ web-dev      화면 (web-prod는 나중에)
                                         ├─ backend-dev  ← Parameter Store /charactermap/dev/
                                         ├─ backend-prod ← /charactermap/prod/ (나중에)
                                         └─ postgres     charactermap_dev / charactermap_prod
@@ -43,6 +44,7 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 - IAM → 역할 만들기 → "사용자 지정 신뢰 정책"에 [`github-deploy-trust.json`](github-deploy-trust.json) (`ACCOUNT_ID`를 내 AWS 계정 번호로)
 - 인라인 정책에 [`github-deploy-policy.json`](github-deploy-policy.json) (`ACCOUNT_ID`, `INSTANCE_ID`를 바꿔서)
 - 만든 역할의 ARN을 복사해 두기 (7번에서 씀)
+- 참고: GitHub는 신원 값(sub)을 `repo:소유자@계정번호/저장소@저장소번호:...` 형식으로 보내요. 이름이 아니라 번호로 묶여서 이름이 바뀌어도 안전해요. 거절되면 CloudTrail의 `AssumeRoleWithWebIdentity` 이벤트에서 실제 값을 확인하세요
 
 ### 5. Parameter Store 값 (Systems Manager → 파라미터 스토어, 서울 리전)
 비밀번호는 영문·숫자로 길게, 작은따옴표(`'`)는 빼 주세요.
@@ -73,9 +75,16 @@ Settings → Environments 에 `dev`, `prod`를 만들고, `prod`에는 "Required
 GitHub 내 프로필 → Packages → `character-map-backend` → Package settings → Change visibility → **Public**.
 그다음 Actions에서 "백엔드 배포"를 다시 실행하면 돼요. (저장소가 공개라 이미지도 공개해도 괜찮아요. 비밀번호는 이미지에 없어요)
 
+## 프론트
+프론트도 같은 서버에서 떠요. Actions가 `npm run build` 결과를 작은 Caddy 이미지(`character-map-web`)에 담고,
+앞단 Caddy가 `/api/...`는 백엔드로, 나머지는 화면으로 넘겨요. 주소가 하나라 CORS 설정이 필요 없어요.
+나중에 프론트만 떼어내고 싶으면(Vercel, S3+CloudFront 등) 앞단 `Caddyfile`의 `handle` 부분만 바꾸면 돼요.
+
+**첫 배포 뒤 한 번**: Packages에서 `character-map-web`도 **Public**으로 바꿔 주세요 (백엔드 이미지와 같은 이유).
+
 ## 평소에
-- develop에 머지 → 몇 분 뒤 `https://DEV_HOST` 에 반영
-- Actions 탭에서 "백엔드 배포"를 직접 다시 돌릴 수도 있어요 (Run workflow)
+- develop에 머지 → 몇 분 뒤 `https://DEV_HOST` 에 화면·API 모두 반영
+- Actions 탭에서 "배포"를 직접 다시 돌릴 수도 있어요 (Run workflow)
 - 서버에서 로그 보기: `cd /srv/character-map && docker compose logs -f backend-dev`
 
 ## 백업에서 되살리기
