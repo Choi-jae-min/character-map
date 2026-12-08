@@ -1,4 +1,5 @@
 import { colorOf, ENDED, PLAIN, type Mode } from '../palette'
+import { LOOKS, Portrait } from './Portrait'
 
 // 랜딩 전용 예시 관계도. 실제 앱과 같은 규칙(주요 관계만 색, 나머지 진회색, 끝난 관계 연회색, 점선 = 비밀)으로 그린다.
 export interface DemoPerson {
@@ -114,9 +115,15 @@ export function DemoMap({ id, mode, w, h, people, rels }: { id: string; mode: Mo
         return (
           <g key={p.n} transform={`translate(${p.x - b.w / 2},${p.y - b.h / 2})`} opacity={p.dead ? 0.55 : 1} style={p.dead ? { filter: 'grayscale(1)' } : undefined}>
             <rect width={b.w} height={b.h} rx="16" fill={t.card} stroke={p.main ? t.ink : t.line} strokeWidth={p.main ? 2 : 1} />
-            <rect x="9" y={(b.h - th) / 2} width={th} height={th} rx="12" fill={t.photo} />
-            <circle cx={9 + th / 2} cy={b.h / 2 - 4} r={th * 0.16} fill={t.mute} opacity=".35" />
-            <path d={`M${9 + th * 0.25} ${b.h / 2 + th * 0.3} q${th * 0.25} -${th * 0.32} ${th * 0.5} 0`} fill={t.mute} opacity=".35" />
+            {LOOKS[p.n] ? (
+              <Portrait name={p.n} x={9} y={(b.h - th) / 2} size={th} />
+            ) : (
+              <>
+                <rect x="9" y={(b.h - th) / 2} width={th} height={th} rx="12" fill={t.photo} />
+                <circle cx={9 + th / 2} cy={b.h / 2 - 4} r={th * 0.16} fill={t.mute} opacity=".35" />
+                <path d={`M${9 + th * 0.25} ${b.h / 2 + th * 0.3} q${th * 0.25} -${th * 0.32} ${th * 0.5} 0`} fill={t.mute} opacity=".35" />
+              </>
+            )}
             <text x={th + 19} y={p.badge ? b.h / 2 - 3 : b.h / 2 + 5} fontSize={p.main ? 15 : 14} fontWeight="700" fill={t.ink}>
               {p.n}
             </text>
