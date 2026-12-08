@@ -78,7 +78,7 @@ GitHub 내 프로필 → Packages → `character-map-backend` → Package settin
 ## 프론트
 프론트도 같은 서버에서 떠요. Actions가 `npm run build` 결과를 작은 Caddy 이미지(`character-map-web`)에 담고,
 앞단 Caddy가 `/api/...`는 백엔드로, 나머지는 화면으로 넘겨요. 주소가 하나라 CORS 설정이 필요 없어요.
-나중에 프론트만 떼어내고 싶으면(Vercel, S3+CloudFront 등) 앞단 `Caddyfile`의 `handle` 부분만 바꾸면 돼요.
+나중에 프론트만 떼어내고 싶으면(Vercel, S3+CloudFront 등) 앞단 `caddy/Caddyfile`의 `handle` 부분만 바꾸면 돼요.
 
 **첫 배포 뒤 한 번**: Packages에서 `character-map-web`도 **Public**으로 바꿔 주세요 (백엔드 이미지와 같은 이유).
 

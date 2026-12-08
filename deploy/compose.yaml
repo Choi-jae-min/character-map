@@ -74,8 +74,10 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./env/caddy:/etc/caddy/generated:ro
+      # 파일 하나가 아니라 폴더째 연결한다. 파일만 연결하면 배포 때 새 파일로 바뀌어도
+      # 컨테이너는 예전 파일을 계속 보고 있어서 reload해도 설정이 안 바뀐다.
+      - ./caddy:/etc/caddy:ro
+      - ./env/caddy:/etc/caddy-generated:ro
       - caddy_data:/data
     mem_limit: 128m
 
