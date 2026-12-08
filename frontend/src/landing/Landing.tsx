@@ -3,6 +3,7 @@ import { useTheme } from '../theme'
 import { MoonIcon, SunIcon } from '../components/icons'
 import { DemoMap } from './DemoMap'
 import { STOPS } from './story'
+import { Features } from './Features'
 import './landing.css'
 
 /** 관계도 화면 주소. 메인(작품 목록) 페이지가 생기면 그쪽으로 바꾼다. */
@@ -76,24 +77,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="l-feats">
-          <div>
-            <h2>적는 대로 그려져요</h2>
-            <p>"카엘 → 이서하 : 짝사랑"처럼 한 줄씩 적으면 인물 카드와 선이 알아서 자리를 잡아요.</p>
-          </div>
-          <div>
-            <h2>중요한 관계만 색으로</h2>
-            <p>별표를 친 관계만 색을 입히고 나머지는 회색으로 둬서, 인물이 많아도 큰 줄기가 먼저 보여요.</p>
-          </div>
-          <div>
-            <h2>시점마다 따로 남겨요</h2>
-            <p>새 시점은 앞 시점을 복사해서 시작해요. 바뀐 관계만 고치면 이전 시점의 관계도는 그대로 남아요.</p>
-          </div>
-          <div>
-            <h2>이미지로 저장해 공유</h2>
-            <p>작품 이름과 시점이 적힌 이미지로 저장해서 리뷰나 커뮤니티 글에 붙일 수 있어요.</p>
-          </div>
-        </section>
+        <Features mode={mode} />
 
         <section className="l-end">
           <h2>지금 읽는 작품부터 정리해 보세요</h2>

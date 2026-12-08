@@ -43,9 +43,40 @@
 .l-stop:hover i { border-color: var(--ink); }
 .l-note { margin: 14px 0 0; text-align: center; color: var(--mute); font-size: 15px; }
 
-.l-feats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; padding: 72px 0; border-top: 1px solid var(--line); }
-.l-feats h2 { font-size: 18px; margin: 0 0 8px; }
-.l-feats p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.65; word-break: keep-all; }
+.l-feats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; padding: 72px 0 80px; border-top: 1px solid var(--line); }
+.l-feats article { display: flex; flex-direction: column; }
+.l-feats h2 { font: var(--font-title-weight) 23px/1.3 var(--font-title); margin: 20px 0 8px; }
+.l-feats p { margin: 0; color: var(--ink); opacity: 0.78; font-size: 16px; line-height: 1.65; word-break: keep-all; }
+
+/* 기능 그림 */
+.f-pic { position: relative; height: 168px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; }
+.f-write { display: flex; flex-direction: column; align-items: center; padding-top: 22px; }
+.f-input { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; font-size: 14px; box-shadow: var(--shadow); }
+.f-input b { font-weight: 600; }
+.f-mini { position: absolute; left: 0; right: 0; bottom: 30px; width: 100%; height: 64px; }
+.f-card { position: absolute; bottom: 22px; background: var(--card); border: 1.5px solid var(--ink); border-radius: 10px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
+.f-card.l { left: 14%; }
+.f-card.r { right: 14%; }
+.f-star { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 22px; }
+.f-row { display: flex; align-items: center; gap: 10px; }
+.f-row i { flex: 1; border-radius: 2px; }
+.f-star-i { color: var(--line); font-size: 15px; width: 16px; text-align: center; }
+.f-star-i.on { color: var(--ink); }
+.f-tag { display: inline-flex; align-items: center; gap: 6px; min-width: 76px; background: var(--card); border: 1.5px solid; border-radius: 999px; padding: 2px 10px; font-size: 12.5px; }
+.f-tag em { width: 7px; height: 7px; border-radius: 50%; }
+.f-snaps { display: grid; place-items: center; }
+.f-snap { grid-area: 1 / 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 14px; font-weight: 500; box-shadow: var(--shadow); white-space: nowrap; }
+.f-snap.s1 { transform: translate(-22px, -34px); color: var(--mute); }
+.f-snap.s2 { transform: translate(0, 0); color: var(--mute); }
+.f-snap.s3 { transform: translate(22px, 34px); border: 1.5px solid var(--ink); font-weight: 700; }
+.f-snap small { margin-left: 6px; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 6px; background: var(--badge-bg); color: var(--badge-ink); }
+.f-export { display: grid; place-items: center; }
+.f-sheet { width: 72%; background: #fbfbfc; border: 1px solid #e3e4e9; border-radius: 8px; box-shadow: var(--shadow); transform: rotate(-3deg); overflow: hidden; color: #16161a; }
+.f-sheet-map { display: block; width: 100%; height: 72px; background-image: linear-gradient(#f0f1f5 1px, transparent 1px), linear-gradient(90deg, #f0f1f5 1px, transparent 1px); background-size: 12px 12px; }
+.f-node { fill: #fff; stroke: #16161a; stroke-width: 1.2; }
+.f-sheet-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid #e3e4e9; font-size: 11px; }
+.f-sheet-foot b { font: var(--font-title-weight) 12.5px var(--font-title); }
+.f-sheet-foot span { color: #5d5f69; white-space: nowrap; }
 
 .l-end { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 72px 0 88px; border-top: 1px solid var(--line); }
 .l-end h2 { font: var(--font-title-weight) 32px/1.35 var(--font-title); margin: 0; word-break: keep-all; }
@@ -58,7 +89,7 @@
 @media (max-width: 600px) {
   .landing { padding: 0 20px; }
   .l-hero h1 { font-size: 34px; }
-  .l-feats { grid-template-columns: 1fr; gap: 28px; }
+  .l-feats { grid-template-columns: 1fr; gap: 36px; }
   .l-end { flex-direction: column; align-items: flex-start; }
   .l-stop span { font-size: 12.5px; }
   .l-stop small { display: block; margin: 0; }
