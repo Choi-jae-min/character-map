@@ -232,6 +232,7 @@
 - hover, 자동 슬라이드, 패럴랙스는 없어요. 움직이는 것이 없어서 움직임 줄이기 설정과 부딪히지 않아요 (13장).
 - 그림 파일은 `frontend/public/hero/characters/{이름}-v1-{320,640}.{webp,png}`이에요. WebP를 먼저 쓰고 PNG는 대체용이에요. 원본 PNG는 `docs/design/hero-exploration/assets/cutouts/`에만 두고 배포하지 않아요. 변환은 `python frontend/scripts/hero_images.py`로 해요.
 - 첫 화면 전송량 목표는 세 인물 합계 450KB 이하예요. 640 WebP 세 장 합계 420,922바이트예요 (2026-12-09 측정).
+- 화면 컨테이너(`frontend/Caddyfile`)가 `/hero/characters/*`를 `public, max-age=31536000, immutable`로 1년 캐시해요. 그래서 같은 파일 이름으로 그림만 바꾸면 이미 받은 브라우저는 옛 그림을 계속 보여요.
 - 그림을 바꾸면 파일 이름의 버전(`-v2`)을 올리고 원본·출처(`cutout-provenance.json`)·좌표·캡처를 한 PR로 고쳐요. 그림의 출처와 예외는 [운영 정책 2장](POLICY.md)을 따라요.
 
 ## 15. 공유·제안·기록 화면 규칙 ⏳ (2026-12-08 결정, 2026-12-09 수정, 시안 전)
