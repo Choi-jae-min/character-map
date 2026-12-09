@@ -4,8 +4,13 @@ import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 
  * 아주 작은 주소 이동. 화면이 둘뿐이라 라이브러리 없이 history API만 쓴다.
  * - /                홈 화면
  * - /maps/{작품 id}   관계도 편집 화면 (?s={시점 id}로 시점을 고를 수 있음)
+ * - /terms, /privacy 이용약관, 개인정보처리방침 (초안)
  */
-export type Route = { page: 'home' } | { page: 'map'; workId: number; snapId: number | null }
+export type Route =
+  | { page: 'home' }
+  | { page: 'map'; workId: number; snapId: number | null }
+  | { page: 'terms' }
+  | { page: 'privacy' }
 
 export function parseRoute(pathname: string, search: string): Route {
   const m = pathname.match(/^\/maps\/(\d+)\/?$/)
@@ -13,6 +18,8 @@ export function parseRoute(pathname: string, search: string): Route {
     const s = Number(new URLSearchParams(search).get('s'))
     return { page: 'map', workId: Number(m[1]), snapId: Number.isInteger(s) && s > 0 ? s : null }
   }
+  if (pathname === '/terms') return { page: 'terms' }
+  if (pathname === '/privacy') return { page: 'privacy' }
   return { page: 'home' }
 }
 
