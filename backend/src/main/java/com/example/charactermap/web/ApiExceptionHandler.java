@@ -26,7 +26,9 @@ public class ApiExceptionHandler {
     public ResponseEntity<ProblemDetail> api(ApiError e) {
         var res = ResponseEntity.status(e.getStatus());
         if (e.getStatus() == HttpStatus.TOO_MANY_REQUESTS) res.header("Retry-After", "60");
-        return res.body(problem(e.getStatus(), e.getCode(), e.getMessage()));
+        ProblemDetail p = problem(e.getStatus(), e.getCode(), e.getMessage());
+        e.getExtra().forEach(p::setProperty);
+        return res.body(p);
     }
 
     static ProblemDetail problem(HttpStatus status, String code, String message) {

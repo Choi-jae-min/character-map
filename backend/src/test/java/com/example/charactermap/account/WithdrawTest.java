@@ -5,7 +5,6 @@ import com.example.charactermap.domain.MapMember;
 import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.domain.Work;
 import com.example.charactermap.repository.MemberRepository;
-import com.example.charactermap.service.CardService;
 import com.example.charactermap.support.ApiTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 탈퇴 (정책 14장): 재인증, 소유 관계도·사진 즉시 삭제, 다른 관계도 참여 해제, 세션 끊김. */
 class WithdrawTest extends ApiTest {
     @Autowired MemberRepository members;
-    @Autowired CardService cards;
+    @Autowired com.example.charactermap.repository.SnapshotRepository snapshots;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate db;
 
@@ -46,7 +45,7 @@ class WithdrawTest extends ApiTest {
             ids[1] = mine.getSnapshots().get(0).getId();
             ids[2] = theirs.getId();
         });
-        cards.savePhoto(ids[1], "가", new byte[]{9, 9}, "image/png");
+        new com.example.charactermap.support.Fill(tx, snapshots).photo(ids[1], "가", new byte[]{9, 9}, "image/png");
         MockHttpSession s = login(me);
         MockHttpSession other = login(me);
 

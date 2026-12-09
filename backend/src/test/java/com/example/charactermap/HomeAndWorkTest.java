@@ -7,11 +7,9 @@ import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
 import com.example.charactermap.service.HomeService;
 import com.example.charactermap.service.MapService;
-import com.example.charactermap.service.RelationService;
 import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.HomeDto;
 import com.example.charactermap.web.dto.MapDetail;
-import com.example.charactermap.web.dto.RelationDto;
 import com.example.charactermap.web.dto.WorkInfo;
 import com.example.charactermap.web.dto.WorkSummary;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +28,7 @@ class HomeAndWorkTest {
     @Autowired WorkService workService;
     @Autowired MapService mapService;
     @Autowired HomeService homeService;
-    @Autowired RelationService relationService;
+    @Autowired com.example.charactermap.repository.SnapshotRepository snapshots;
     @Autowired WorkRepository works;
     @Autowired MapRepository maps;
     @Autowired AccountRepository accounts;
@@ -44,8 +42,9 @@ class HomeAndWorkTest {
         admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
     }
 
-    private static RelationDto rel(String a, String b, String label) {
-        return new RelationDto(a, b, "one", label, "blue", false, "open");
+
+    private com.example.charactermap.support.Fill fill() {
+        return new com.example.charactermap.support.Fill(tx, snapshots);
     }
 
     private MapDetail newMap(String title, String genre, String snap) {
@@ -101,9 +100,10 @@ class HomeAndWorkTest {
     void homeCountsPeopleRelationsAndSortsByRecentEdit() throws InterruptedException {
         MapDetail a = newMap("작품 A", null, "1화");
         MapDetail b = newMap("작품 B", "무협", "1화");
-        relationService.replaceAll(b.snapshots().get(0).id(), List.of(rel("갑", "을", "스승")));
+        fill().relation(b.snapshots().get(0).id(), "갑", "을", "스승");
         Thread.sleep(5);
-        relationService.replaceAll(a.snapshots().get(0).id(), List.of(rel("가", "나", "짝사랑"), rel("나", "다", "원수")));
+        fill().relation(a.snapshots().get(0).id(), "가", "나", "짝사랑");
+        fill().relation(a.snapshots().get(0).id(), "나", "다", "원수");
 
         HomeDto home = homeService.home(admin.getId());
         assertThat(home.stats().works()).isEqualTo(2);
