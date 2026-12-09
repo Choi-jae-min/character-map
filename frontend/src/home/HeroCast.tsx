@@ -24,25 +24,28 @@ export function HeroCast() {
       className="cast-hero"
       aria-label="직접 지어낸 예시 인물 세 사람: 가운데 이서하, 왼쪽 카엘, 오른쪽 레아."
     >
-      <div className="cast-orbit" aria-hidden="true" />
-      {CAST.filter((c) => !broken.includes(c.id)).map((c) => (
-        <picture key={c.id}>
-          <source type="image/webp" srcSet={srcSet(c.id, 'webp')} sizes={c.sizes} />
-          <img
-            className={`cast-img ${c.id}`}
-            src={`${DIR}/${c.id}-${VERSION}-640.png`}
-            srcSet={srcSet(c.id, 'png')}
-            sizes={c.sizes}
-            alt=""
-            width={640}
-            height={c.h640}
-            loading="eager"
-            decoding="async"
-            fetchPriority={c.priority}
-            onError={() => setBroken((b) => [...b, c.id])}
-          />
-        </picture>
-      ))}
+      {/* 양옆·아래 끝이 칼로 자른 듯 보이지 않게 그림 층만 흐리게 사라지게 한다 (home.css .cast-stage) */}
+      <div className="cast-stage">
+        <div className="cast-orbit" aria-hidden="true" />
+        {CAST.filter((c) => !broken.includes(c.id)).map((c) => (
+          <picture key={c.id}>
+            <source type="image/webp" srcSet={srcSet(c.id, 'webp')} sizes={c.sizes} />
+            <img
+              className={`cast-img ${c.id}`}
+              src={`${DIR}/${c.id}-${VERSION}-640.png`}
+              srcSet={srcSet(c.id, 'png')}
+              sizes={c.sizes}
+              alt=""
+              width={640}
+              height={c.h640}
+              loading="eager"
+              decoding="async"
+              fetchPriority={c.priority}
+              onError={() => setBroken((b) => [...b, c.id])}
+            />
+          </picture>
+        ))}
+      </div>
       <figcaption>
         <small>직접 지어낸 예시 인물</small>
       </figcaption>
