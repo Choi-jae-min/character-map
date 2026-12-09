@@ -12,6 +12,7 @@ import { Ribbon } from './Ribbon'
 import { SiteHeader } from './SiteHeader'
 import { TypedLine } from './TypedLine'
 import { WorkSearch } from './WorkSearch'
+import { Link } from '../router'
 import './home.css'
 
 // 공유·복사·공개 범위가 생기면 서버에서 받는다 (개발 순서 2단계). 그 전에는 비어 있어서 섹션이 그려지지 않는다.
@@ -71,13 +72,9 @@ export function Home() {
       <footer className="site-foot">
         <div>
           <b>등장인물 관계도</b>
-          {/* 아직 페이지가 없어서 링크 자리만 둔다 (정책 9장) */}
-          <a href="#" onClick={(e) => e.preventDefault()} title="준비 중">
-            이용약관
-          </a>
-          <a href="#" onClick={(e) => e.preventDefault()} title="준비 중">
-            개인정보처리방침
-          </a>
+          <Link to="/terms">이용약관 (초안)</Link>
+          <Link to="/privacy">개인정보처리방침 (초안)</Link>
+          {/* 신고 화면은 나중에 만든다 (정책 9장, 16장) */}
           <a href="#" onClick={(e) => e.preventDefault()} title="준비 중">
             신고하기
           </a>
