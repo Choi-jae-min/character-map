@@ -4,7 +4,9 @@ import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.web.dto.MapBrief;
 import com.example.charactermap.web.dto.MapDetail;
+import com.example.charactermap.web.dto.SnapshotSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,5 +35,13 @@ public class MapService {
     @Transactional(readOnly = true)
     public MapDetail get(Long id, AccessGuard.Role role) {
         return MapDetail.of(maps.getOrThrow(id), role.name().toLowerCase());
+    }
+
+    /** 확인 창용: 작품 이름과 시점 이름·회차만. */
+    @Transactional(readOnly = true)
+    public MapBrief brief(Long id, AccessGuard.Role role) {
+        RelMap m = maps.getOrThrow(id);
+        return new MapBrief(m.getId(), m.getWork().getId(), m.getWork().getTitle(), role.name().toLowerCase(),
+                m.getSnapshots().stream().map(SnapshotSummary::of).toList());
     }
 }

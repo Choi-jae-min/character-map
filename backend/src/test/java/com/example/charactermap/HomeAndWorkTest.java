@@ -34,6 +34,7 @@ class HomeAndWorkTest {
     @Autowired WorkRepository works;
     @Autowired MapRepository maps;
     @Autowired AccountRepository accounts;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     Account admin;
 
     @BeforeEach
@@ -65,13 +66,13 @@ class HomeAndWorkTest {
     }
 
     @Test
-    void summaryHasGenreMapCountAndLatestSnapshot() {
+    void summaryCountsOnlyOpenMaps() {
         MapDetail m = newMap("달빛 정원", "  로맨스 ", "처음");
         WorkSummary s = workService.list(null).get(0);
         assertThat(s.genre()).isEqualTo("로맨스");
-        assertThat(s.mapCount()).isEqualTo(1);
-        assertThat(s.latestSnapshot()).isEqualTo("처음");
-        assertThat(s.mapId()).isEqualTo(m.id());
+        assertThat(s.mapCount()).isZero(); // 비공개는 세지 않는다
+        makePublic(m.id());
+        assertThat(workService.list(null).get(0).mapCount()).isEqualTo(1);
         assertThat(m.genre()).isEqualTo("로맨스");
         assertThat(m.visibility()).isEqualTo("private");
         assertThat(m.owner()).isEqualTo(admin.getUsername());
@@ -82,6 +83,8 @@ class HomeAndWorkTest {
         MapDetail a = newMap("달빛 정원", null, "처음");
         MapDetail b = mapService.create(a.workId(), admin.getId(), "100화 기준");
         assertThat(b.id()).isNotEqualTo(a.id());
+        makePublic(a.id());
+        makePublic(b.id());
         assertThat(workService.list(null).get(0).mapCount()).isEqualTo(2);
     }
 
@@ -112,5 +115,9 @@ class HomeAndWorkTest {
         assertThat(first.snapshotName()).isEqualTo("1화");
         assertThat(first.people()).isEqualTo(3);
         assertThat(first.visibility()).isEqualTo("private");
+    }
+
+    private void makePublic(Long mapId) {
+        tx.executeWithoutResult(st -> maps.getOrThrow(mapId).setVisibility(com.example.charactermap.domain.Visibility.PUBLIC));
     }
 }

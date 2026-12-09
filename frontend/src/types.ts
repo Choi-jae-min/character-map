@@ -49,7 +49,10 @@ export interface SnapshotDetail {
 
 export type Visibility = 'private' | 'public'
 
-/** 관계도 하나: 가리키는 작품, 작성자, 공개 범위, 시점·소속 목록. */
+/** 지금 보는 사람의 역할 (정책 5장 권한 표). viewer는 공개 관계도를 읽기만 하는 비멤버. */
+export type Role = 'owner' | 'editor' | 'viewer'
+
+/** 관계도 하나: 가리키는 작품, 작성자, 공개 범위, 시점·소속 목록. hidden은 신고로 내린 사유. */
 export interface MapDetail {
   id: number
   workId: number
@@ -58,8 +61,33 @@ export interface MapDetail {
   owner: string
   visibility: Visibility
   version: number
+  role: Role
+  hidden: string | null
   snapshots: SnapshotInfo[]
   affiliations: Affiliation[]
+}
+
+/** 공개 열람 확인 창에 필요한 것만 (정책 8장): 작품 이름, 시점 이름·회차. */
+export interface MapBrief {
+  id: number
+  workId: number
+  title: string
+  role: Role
+  snapshots: SnapshotInfo[]
+}
+
+/** 관계도 멤버 (정책 5장). invites는 작성자에게만 온다. max는 작성자 포함 정원. */
+export interface Members {
+  owner: { id: number; username: string }
+  editors: { id: number; username: string }[]
+  invites: { id: number; username: string; expiresAt: string }[]
+  max: number
+}
+
+/** 작품 페이지: 전체 공개 관계도마다 시점 이름·회차만. */
+export interface WorkPage {
+  work: WorkInfo
+  maps: { mapId: number; episode: number | null; snapshots: SnapshotInfo[] }[]
 }
 
 export interface WorkInfo {
@@ -70,14 +98,12 @@ export interface WorkInfo {
 
 export type Point = { x: number; y: number }
 
-/** 작품 목록·검색 한 줄. mapId·latestSnapshot은 가장 최근에 고친 관계도 (없으면 null). */
+/** 작품 목록·검색 한 줄. mapCount는 전체 공개 관계도 수. */
 export interface WorkSummary {
   id: number
   title: string
   genre: string | null
   mapCount: number
-  latestSnapshot: string | null
-  mapId: number | null
 }
 
 /** 홈 "내 관계도" 카드 하나: 관계도와 그 관계도에서 최근에 고친 시점. */
@@ -93,9 +119,23 @@ export interface MyMap {
   relations: number
   updatedAt: string
   visibility: Visibility
+  owner: string
+  hidden: boolean
 }
 
+export interface ReceivedInvite {
+  id: number
+  mapId: number
+  title: string
+  owner: string
+  status: string
+  expiresAt: string
+}
+
+/** 홈: 내 관계도(작성자), 참여 중(공동작업자), 받은 초대. 비회원이면 비어 있다. */
 export interface HomeData {
   stats: { people: number; relations: number; works: number }
   maps: MyMap[]
+  joined: MyMap[]
+  invites: ReceivedInvite[]
 }

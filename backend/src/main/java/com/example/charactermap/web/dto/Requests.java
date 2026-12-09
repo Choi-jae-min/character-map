@@ -28,11 +28,14 @@ public final class Requests {
     public record CreateSnapshot(@NotBlank String name, Long copyFrom, @PositiveOrZero Integer episode) {}
 
     /** 시점 고치기. 보낸 칸만 바꾼다. clearEpisode가 true면 회차를 비운다. */
-    public record UpdateSnapshot(@Size(min = 1) String name, @PositiveOrZero Integer episode, boolean clearEpisode) {}
+    public record UpdateSnapshot(@Size(min = 1) String name, @PositiveOrZero Integer episode, Boolean clearEpisode) {}
 
     public record RelationsText(String relationsText) {}
 
     public record Position(@NotBlank String name, Double x, Double y) {}
 
     public record UpdateCard(@NotBlank String name, String description, String badges, Boolean main, List<Long> affiliations) {}
+
+    /** 운영자 처리 사유 */
+    public record Reason(String reason) {}
 }

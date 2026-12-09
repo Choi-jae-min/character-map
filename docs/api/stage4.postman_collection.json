@@ -1,0 +1,881 @@
+{
+  "info": {
+    "name": "character-map 4단계 공유·공개",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "로컬 서버에 돌린다. 이메일 인증을 마친 회원 둘(userA·passA, userB·passB·emailB)과 운영자(admin·adminPass)를 --env-var로 넘긴다. COOKIE_SECURE=false (http)."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// GET이 아니면 XSRF-TOKEN 쿠키 값을 머리글로 (이름이 [no-csrf]로 시작하면 빼고)",
+          "const t = pm.collectionVariables.get('xsrf');",
+          "if (t && pm.request.method !== 'GET' && !pm.info.requestName.startsWith('[no-csrf]')) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: t });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// 응답마다 새 XSRF-TOKEN을 기억 (로그인하면 바뀐다)",
+          "pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').forEach(h => { const m = /XSRF-TOKEN=([^;]*)/.exec(h.value); if (m) pm.collectionVariables.set('xsrf', m[1]); });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "admin",
+      "value": ""
+    },
+    {
+      "key": "adminPass",
+      "value": ""
+    },
+    {
+      "key": "xsrf",
+      "value": ""
+    },
+    {
+      "key": "workId",
+      "value": ""
+    },
+    {
+      "key": "mapId",
+      "value": ""
+    },
+    {
+      "key": "snapId",
+      "value": ""
+    },
+    {
+      "key": "inviteId",
+      "value": ""
+    },
+    {
+      "key": "idB",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "[no-csrf] 시작: XSRF 쿠키",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A 로그인",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{userA}}\", \"password\": \"{{passA}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "작품 만들기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/works",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"공유 시험 {{$timestamp}}\", \"genre\": \"기타\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('workId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계도 만들기 (비공개)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"workId\": \"{{workId}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('mapId', pm.response.json().id); pm.collectionVariables.set('snapId', pm.response.json().snapshots[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "시점 회차 (clearEpisode 없이)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/snapshots/{{snapId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"1부 끝\", \"episode\": 120}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('회차', () => pm.expect(pm.response.json().episode).to.eql(120));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "작품 페이지: 비공개는 안 보임",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/works/{{workId}}/maps"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('비어 있음', () => pm.expect(pm.response.json().maps).to.have.length(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "없는 회원 초대는 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/invites",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"nobody-x@example.com\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('code NO_MEMBER', () => pm.expect(pm.response.json().code).to.eql('NO_MEMBER'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 초대",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/invites",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{emailB}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('inviteId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "같은 사람 다시 초대는 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/invites",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{emailB}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('code ALREADY_INVITED', () => pm.expect(pm.response.json().code).to.eql('ALREADY_INVITED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "전체 공개",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"visibility\": \"public\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('public', () => pm.expect(pm.response.json().visibility).to.eql('public'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "작품 페이지: 시점 이름·회차만",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/works/{{workId}}/maps"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.json().maps[0]; pm.test('회차', () => pm.expect(m.episode).to.eql(120)); pm.test('시점 이름', () => pm.expect(m.snapshots[0].name).to.eql('1부 끝')); pm.test('관계·소속 없음', () => { pm.expect(pm.response.text()).to.not.include('affiliations'); pm.expect(pm.response.text()).to.not.include('relations'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[no-csrf] 비회원 me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비회원 brief (확인 창용)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/brief"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('viewer', () => pm.expect(pm.response.json().role).to.eql('viewer'));",
+              "pm.test('내용 없음', () => pm.expect(pm.response.text()).to.not.include('affiliations'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비회원 관계도 읽기",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('viewer', () => pm.expect(pm.response.json().role).to.eql('viewer'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비회원 공개 범위 바꾸기는 401",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"visibility\": \"private\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 로그인",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{userB}}\", \"password\": \"{{passB}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 받은 초대",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/invites"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('초대 있음', () => pm.expect(pm.response.json().map(i => i.id)).to.include(Number(pm.collectionVariables.get('inviteId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 수락",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/invites/{{inviteId}}/accept"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('accepted', () => pm.expect(pm.response.json().status).to.eql('accepted'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 다시 수락해도 한 번만",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/invites/{{inviteId}}/accept"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B는 공동작업자",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('editor', () => pm.expect(pm.response.json().role).to.eql('editor'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 멤버 목록 (초대 대기는 안 보임)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/members"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('2명', () => pm.expect(pm.response.json().editors).to.have.length(1)); pm.test('초대 숨김', () => pm.expect(pm.response.json().invites).to.have.length(0)); pm.test('정원 3', () => pm.expect(pm.response.json().max).to.eql(3));",
+              "pm.collectionVariables.set('idB', pm.response.json().editors[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 공개 범위 바꾸기는 403",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"visibility\": \"private\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 홈 참여 중",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/home"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('참여 중', () => pm.expect(pm.response.json().joined.map(m => m.mapId)).to.include(Number(pm.collectionVariables.get('mapId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 나가기",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/members/{{idB}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "운영자 로그인",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{admin}}\", \"password\": \"{{adminPass}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "신고로 내림",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/admin/maps/{{mapId}}/hide",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reason\": \"Postman 시험\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "내리면 작품 페이지에서 빠짐",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/works/{{workId}}/maps"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('비어 있음', () => pm.expect(pm.response.json().maps).to.have.length(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "풀어 줌",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/admin/maps/{{mapId}}/unhide",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "처리 기록",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/admin/maps/{{mapId}}/log"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('hide, unhide', () => pm.expect(pm.response.json().map(x => x.action)).to.eql(['hide', 'unhide']));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "운영자 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[no-csrf] 비회원 다시",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "풀면 비공개: 비회원 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비공개 brief도 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/brief"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

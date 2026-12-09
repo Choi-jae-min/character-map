@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { ETC } from '../genres'
-import { Link, mapPath } from '../router'
+import { Link, workPath } from '../router'
 import type { WorkSummary } from '../types'
 
 const ALL = '전체'
 
 /**
  * 작품 둘러보기: 장르 선택 + 작품 줄 목록. 장르가 없는 작품은 "기타"로 묶는다.
- * 작품 페이지(정책 6장)가 아직 없어서 작품을 누르면 그 작품의 관계도로 간다.
+ * 작품을 누르면 작품 페이지(정책 6장)로 간다.
  */
 export function BrowseWorks({ works, error }: { works: WorkSummary[] | null; error: boolean }) {
   const [genre, setGenre] = useState(ALL)
@@ -34,13 +34,12 @@ export function BrowseWorks({ works, error }: { works: WorkSummary[] | null; err
         </div>
       )}
       <ul className="work-rows">
-        {shown.filter((w) => w.mapId).map((w) => (
+        {shown.map((w) => (
           <li key={w.id}>
-            <Link to={mapPath(w.mapId!)}>
+            <Link to={workPath(w.id)}>
               <b className="map-title">{w.title}</b>
               <span className="badge">{w.genre ?? ETC}</span>
-              {w.latestSnapshot && <span className="pill push">최근 {w.latestSnapshot}</span>}
-              <span className={`mute small count${w.latestSnapshot ? '' : ' push'}`}>관계도 {w.mapCount}개</span>
+              <span className="mute small count push">공개 관계도 {w.mapCount}개</span>
             </Link>
           </li>
         ))}

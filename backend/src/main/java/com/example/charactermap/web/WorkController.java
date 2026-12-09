@@ -5,6 +5,7 @@ import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.Requests.CreateWork;
 import com.example.charactermap.web.dto.Requests.UpdateWork;
 import com.example.charactermap.web.dto.WorkInfo;
+import com.example.charactermap.web.dto.WorkPage;
 import com.example.charactermap.web.dto.WorkSummary;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,12 @@ public class WorkController {
     @GetMapping("/{id}")
     public WorkInfo get(@PathVariable Long id) {
         return works.get(id);
+    }
+
+    /** 작품 페이지: 전체 공개 관계도 목록 (시점 이름·회차만). 비회원도 본다. */
+    @GetMapping("/{id}/maps")
+    public WorkPage page(@PathVariable Long id) {
+        return works.page(id);
     }
 
     @PatchMapping("/{id}")

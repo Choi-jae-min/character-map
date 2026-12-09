@@ -15,6 +15,8 @@ interface Params {
   colorAll: boolean
   workTitle: string
   snap: SnapshotInfo
+  /** 사진 넣기 (멤버가 고른 경우만). 끄면 사진 자리에 이름 첫 글자 (정책 5장 이미지 내보내기). */
+  photos: boolean
 }
 
 const PAD = 56
@@ -36,7 +38,13 @@ export async function exportPng(p: Params) {
 
   const lines = layoutLines(p.relations, p.boxes)
   const looks = buildLooks(lines, p.relations, 'light', p.colorAll, { hover: null, selected: null, members: null })
-  const people = p.people.map((x) => ({ ...x, dim: false, picked: false }))
+  const people = p.people.map((x) => ({
+    ...x,
+    dim: false,
+    picked: false,
+    photoUrl: p.photos ? x.photoUrl : null,
+    letter: !p.photos,
+  }))
 
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-100000px;top:0;width:${width}px;`

@@ -61,7 +61,7 @@ export function MyMaps({ data, mode, onNew }: { data: HomeData | null; mode: Mod
                 <div className="map-title">{m.title}</div>
                 <div className="map-tags">
                   <span className="pill">{snapLabel({ name: m.snapshotName, episode: m.episode })}</span>
-                  <span className="badge">{VIS[m.visibility] ?? VIS.private}</span>
+                  <span className="badge">{m.hidden ? '신고로 내려감' : (VIS[m.visibility] ?? VIS.private)}</span>
                 </div>
                 <div className="mute small">
                   인물 {m.people}명 · 관계 {m.relations}개 · {whenText(m.updatedAt)}

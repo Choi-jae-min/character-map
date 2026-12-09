@@ -45,7 +45,7 @@ class AccessTest extends ApiTest {
             RelMap m = new RelMap(w, owner);
             m.addSnapshot("처음", "");
             maps.save(m);
-            members.save(new MapMember(m, editor));
+            members.save(new MapMember(m, editor, 1));
             mapId = m.getId();
             snapId = m.getSnapshots().get(0).getId();
         });

@@ -92,6 +92,6 @@ public class CardService {
 
     @Transactional(readOnly = true)
     public boolean isPublic(Long snapshotId) {
-        return snapshots.getOrThrow(snapshotId).getMap().getVisibility() == com.example.charactermap.domain.Visibility.PUBLIC;
+        return snapshots.getOrThrow(snapshotId).getMap().isOpen();
     }
 }

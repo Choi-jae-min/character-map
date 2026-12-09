@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { api, createWorkAndMap, openWork } from '../api'
+import { api, createWorkAndMap } from '../api'
 import { ETC, genreOptions } from '../genres'
-import { Link, mapPath, navigate } from '../router'
+import { Link, mapPath, navigate, workPath } from '../router'
+import { loginPath, useSession } from '../account/session'
 import type { WorkSummary } from '../types'
 
 interface Props {
@@ -10,10 +11,11 @@ interface Props {
 }
 
 /**
- * 작품 검색 (정책 11장). 있는 작품을 먼저 고르고, 같은 이름의 작품이 없을 때만 새로 만든다.
- * 작품 페이지(6장)가 아직 없어서 작품을 누르면 그 작품의 관계도(없으면 새로 만듦)로 간다.
+ * 작품 검색 (정책 11장). 작품을 누르면 작품 페이지(6장)로 간다.
+ * 같은 이름의 작품이 없을 때만 새로 만든다 (회원만, 비회원은 로그인 뒤 돌아옴).
  */
 export function WorkSearch({ works, inputRef }: Props) {
+  const { user } = useSession()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<WorkSummary[]>([])
   const [genre, setGenre] = useState('')
@@ -46,15 +48,10 @@ export function WorkSearch({ works, inputRef }: Props) {
     const pick = exact ?? (hits.length === 1 ? hits[0] : null)
     if (pick) go(pick)
   }
-  const go = async (w: WorkSummary) => {
-    try {
-      navigate(mapPath(await openWork(w)))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
+  const go = (w: WorkSummary) => navigate(workPath(w.id))
   const create = async () => {
     if (!key || busy) return
+    if (!user) return navigate(loginPath('/'))
     setBusy(true)
     setError(null)
     try {
@@ -97,10 +94,10 @@ export function WorkSearch({ works, inputRef }: Props) {
         <ul className="search-hits" aria-label="검색 결과">
           {hits.map((w) => (
             <li key={w.id}>
-              <Link to={w.mapId ? mapPath(w.mapId) : '#'} className="hit" onClick={(e) => (e.preventDefault(), go(w))}>
+              <Link to={workPath(w.id)} className="hit">
                 <b>{w.title}</b>
                 <span className="mute small">{w.genre ?? ETC}</span>
-                <span className="mute small push">관계도 {w.mapCount}개</span>
+                <span className="mute small push">공개 관계도 {w.mapCount}개</span>
               </Link>
             </li>
           ))}
@@ -124,7 +121,7 @@ export function WorkSearch({ works, inputRef }: Props) {
                 ))}
               </datalist>
               <button type="button" onClick={create} disabled={busy}>
-                + "{key}"(으)로 새 작품 만들기
+                + "{key}"(으)로 새 작품 만들기{!user && ' (로그인 필요)'}
               </button>
             </li>
           )}

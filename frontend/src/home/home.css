@@ -135,3 +135,12 @@
   .home-sec { padding-top: 64px; }
   .browse { padding-bottom: 64px; }
 }
+
+/* ---- 받은 초대·참여 중·로그인 안내 (정책 11장) ---- */
+.invite-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 64px; padding: 8px 16px; }
+.invite-row .primary { height: 40px; }
+.login-prompt { display: flex; flex-direction: column; gap: 12px; }
+.login-prompt h2 { margin: 0; font: 700 28px/1.3 var(--font-title); }
+.login-prompt p { margin: 0; }
+.login-prompt .auth-links { display: flex; gap: 16px; align-items: center; }
+.login-prompt .auth-links a:not(.primary) { text-decoration: underline; text-underline-offset: 3px; }

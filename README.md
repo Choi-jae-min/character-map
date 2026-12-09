@@ -60,6 +60,7 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
 - Flyway 전에 만든 DB(dev 서버, 내 컴퓨터 `backend/data/`)는 처음 켤 때 **V1로 baseline**을 잡고 V2부터 돌려요 (`baseline-on-migrate`, `baseline-version=1`). 빈 DB는 V1부터 돌려요.
 - 이전 시험: `./gradlew test --tests '*Migration*'` (H2는 늘, Postgres는 Docker가 있으면 Testcontainers로).
   - `V3__account.sql`: 계정 칸(비밀번호 해시·이메일·인증·약관 동의), 메일 토큰(`account_token`), 관계도 멤버(`map_member`)
+  - `V4__share.sql`: 초대(`invite`), 멤버 자리 번호(`seat` 1~2, `(map_id, seat)` 유일: 작성자 포함 3명), 신고로 내림(`map.hidden_at`), 운영자 처리 기록(`admin_log`)
 
 ### 계정과 로그인
 
@@ -76,8 +77,10 @@ COOKIE_SECURE=false ADMIN_USERNAME=admin ADMIN_PASSWORD=<내 비밀번호> ADMIN
 
 ## 화면
 
-- **홈** (`/`): 작품 검색(있는 작품을 먼저 고르고 없을 때만 새로 만들기), 내 관계도 목록(최근에 고친 순, 인물·관계·작품 수), 작품 둘러보기(장르별). 자세한 구성은 [디자인 규칙 14장](docs/DESIGN.md).
-- **관계도** (`/maps/{관계도 id}`, `?s={시점 id}`로 시점 고르기. 예전 작품 id 주소는 같은 번호의 관계도로 그대로 열려요): 아래 "쓰는 법"의 편집 화면이에요. 머리줄의 앱 이름을 누르면 홈으로 가요.
+- **홈** (`/`): 작품 검색(누르면 작품 페이지, 같은 이름이 없을 때만 새로 만들기), 받은 초대(수락·거절), 내 관계도(최근에 고친 순, 인물·관계·작품 수), 참여 중(작성자 아이디), 작품 둘러보기(장르별). 비회원에게는 내 관계도 대신 "로그인하고 내 관계도 만들기". 자세한 구성은 [디자인 규칙 14장](docs/DESIGN.md).
+- **작품 페이지** (`/works/{작품 id}`): 전체 공개 관계도를 회차 순으로(회차 없으면 "회차 미표시"). 관계도마다 시점 이름·회차만 보여 줘요. 운영자는 여기서 작품 이름·장르를 고쳐요.
+- **관계도** (`/maps/{관계도 id}`, `?s={시점 id}`로 시점 고르기. 예전 작품 id 주소는 같은 번호의 관계도로 그대로 열려요): 멤버에게는 아래 "쓰는 법"의 편집 화면, 공개 관계도를 보는 비멤버에게는 읽기 전용 화면이에요. 비멤버는 시점마다 "○화까지 내용이 있어요" 확인을 누른 뒤에야 내용과 사진을 불러와요(정책 8장). 머리줄 "공유"에서 공개 범위·초대·멤버·지우기, "이미지로 저장"에서 사진 넣기(멤버만)를 골라요.
+- **계정** (`/login`, `/signup`, `/verify`, `/forgot`, `/reset`, `/account`, `/invites/{id}`): [디자인 규칙 16장](docs/DESIGN.md). 로그인이 필요한 곳은 `/login?next=`로 보냈다가 돌아와요.
 - **이용약관** (`/terms`), **개인정보처리방침** (`/privacy`): `docs/legal/`의 초안을 그대로 보여 줘요.
 
 ## 쓰는 법
@@ -110,24 +113,30 @@ COOKIE_SECURE=false ADMIN_USERNAME=admin ADMIN_PASSWORD=<내 비밀번호> ADMIN
 backend/src/main/java/com/example/charactermap
 ├── domain/       엔티티: Work(공용 작품 정보) ← RelMap(관계도, 표 이름 map: 작성자·공개 범위·소속 목록) → Snapshot(시점, 회차)
 │                 → RelationLine(관계 한 줄: 색·별표·상태), CharacterCard(인물 카드), Affiliation(소속)
-│                 Account(계정), AccountToken(인증·재설정 토큰, 해시만), MapMember(관계도 멤버)
+│                 Account(계정), AccountToken(인증·재설정 토큰, 해시만), MapMember(관계도 멤버, 자리 1~2),
+│                 Invite(초대, 7일), AdminLog(운영자 처리 기록)
 ├── repository/   WorkRepository, MapRepository, SnapshotRepository, AffiliationRepository, AccountRepository,
-│                 TokenRepository, MemberRepository (getOrThrow: 없으면 404)
+│                 TokenRepository, MemberRepository, InviteRepository, AdminLogRepository (getOrThrow: 없으면 404)
 ├── service/      WorkService(작품·찾기·장르), MapService(관계도), HomeService(홈 내 관계도·숫자), SnapshotService(시점·복사·회차), RelationService(관계 목록),
 │                 CardService(인물 카드·위치·사진), AffiliationService(소속),
-│                 AccountService(가입·인증·로그인·재설정·탈퇴), AccessGuard(관계도마다 읽기·편집 권한)
+│                 AccountService(가입·인증·로그인·재설정·탈퇴), AccessGuard(관계도마다 읽기·편집 권한),
+│                 ShareService(초대·수락·멤버·공개 범위·지우기), AdminService(신고로 내림)
+├── share/        AccessChanged (볼 수 있는 사람이 바뀜 → 5단계 실시간 연결 끊기)
 ├── security/     SecurityConfig(세션·CSRF·주소별 규칙), SessionCheck(비밀번호를 바꾸면 옛 세션 끊기), RateLimiter(횟수 제한),
 │                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정)
-├── mail/         Mailer: LogMailer(로그·파일, 기본), SesMailer(AWS SES)
+├── mail/         Mailer: LogMailer(로그·파일, 기본), SesMailer(AWS SES), Outbox(실패해도 요청은 남기고 링크 붙이기)
 ├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, AffiliationController,
-│   │             AuthController, AccountController, ApiExceptionHandler (오류를 {detail, code} 응답으로)
+│   │             AuthController, AccountController, InviteController, AdminController, ApiExceptionHandler (오류를 {detail, code} 응답으로)
 │   └── dto/      응답 모양(MapDetail, SnapshotDetail, CardDto, RelationDto …)과 요청 모양(Requests, AccountDtos)
 ├── common/       NotFoundException, BadRequestException, ApiError(상태·코드)
 └── config/       SampleData (DB가 비었을 때 예시 작품)
 
 frontend/src
 ├── main.tsx          주소에 따라 홈 / 관계도 화면 고르기
-├── router.tsx        작은 주소 이동 (/, /maps/{id}), Link
+├── router.tsx        작은 주소 이동 (/, /maps/{id}, /works/{id}, 계정 화면), Link
+├── account/          로그인 상태(session), 계정 버튼, 로그인·가입·인증·찾기·재설정·내 계정·초대 화면
+├── work/             작품 페이지
+├── share/            공유 창, 공개 열람 확인 창, 이미지 저장 창, 읽기 전용 옆 칸
 ├── App.tsx           관계도 편집 화면
 ├── home/             홈 화면: Home, SiteHeader, WorkSearch, HeroMap, TypedLine, Ribbon, MyMaps,
 │                     PopularMaps·FreshSnapshots(숨김), BrowseWorks, home.css
@@ -147,7 +156,8 @@ frontend/src
 ## API
 
 계약은 [docs/api/openapi.yaml](docs/api/openapi.yaml)이에요. 권한(정책 5장): 비공개 관계도는 멤버만 보고(아니면 404), 전체 공개는 누구나 읽어요. 바꾸는 요청은 멤버만 (비회원 401, 비멤버 403).
-Postman으로 확인: `postman collection run docs/api/stage3.postman_collection.json --env-var admin=<아이디> --env-var adminPass=<비밀번호>`
+Postman으로 확인: `postman collection run docs/api/stage3.postman_collection.json --env-var admin=<아이디> --env-var adminPass=<비밀번호>`,
+4단계는 `stage4.postman_collection.json`에 인증을 마친 회원 둘도 넘겨요 (`userA passA userB passB emailB`).
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
@@ -156,8 +166,18 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 | POST | /api/auth/login · logout | 로그인 `{username, password}` / 로그아웃 |
 | POST | /api/auth/forgot · reset | 비밀번호 재설정 메일 `{email}` / 새 비밀번호 `{token, password}` (모든 세션 끊김) |
 | GET / DELETE | /api/account | 내 계정·탈퇴 안내 / 탈퇴 `{password}` |
+| GET | /api/works/{id}/maps | 작품 페이지: 전체 공개 관계도(시점 이름·회차만) |
+| GET | /api/maps/{id}/brief | 확인 창용: 작품 이름, 시점 이름·회차 |
+| PATCH / DELETE | /api/maps/{id} | 공개 범위 `{visibility}` / 관계도 지우기 (작성자만) |
+| GET | /api/maps/{id}/members | 작성자·공동작업자·(작성자에게만) 대기 중인 초대 |
+| DELETE | /api/maps/{id}/members/{accountId} | 작성자가 제외 / 본인이 나가기 |
+| POST | /api/maps/{id}/invites | 초대 `{email}` (작성자만, 인증된 회원만) |
+| GET | /api/invites · /api/invites/{id} | 받은 초대 |
+| POST | /api/invites/{id}/accept · decline | 수락(정원이 찼으면 409 FULL) / 거절 |
+| DELETE | /api/invites/{id} | 초대 취소 (작성자만) |
+| POST | /api/admin/maps/{id}/hide · unhide | 신고로 내림 `{reason}` / 풀기 (운영자만) |
 | GET | /api/home | 홈 내 관계도 목록(최근에 고친 순)과 숫자(인물·관계·작품) |
-| GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·관계도 수·최근 시점·그 관계도 id) / 만들기 `{title, genre?}` |
+| GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·전체 공개 관계도 수) / 만들기 `{title, genre?}` |
 | GET / PATCH | /api/works/{id} | 공용 작품 정보 / 고치기 `{title?, genre?}` (운영자만, genre `""`는 장르 지우기) |
 | POST | /api/maps | 새 관계도 `{workId}` (빈 시점 "처음"과 함께) |
 | GET | /api/maps/{id} | 관계도(작품 정보, 작성자, 공개 범위, 시점·소속 목록) |
@@ -183,6 +203,6 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 6. 정책 문서와 약관·개인정보처리방침 초안
 7. 표 이전 도구(Flyway), 작품·관계도 분리, 시점 회차
 8. 계정: 가입, 이메일 인증, 로그인, 비밀번호 재설정, 탈퇴, API 권한 검사 (서버. 화면은 9단계)
-9. 공유·공개·화면: 초대(3명), 공개 범위, 작품 페이지, 공개 열람 확인 창
+9. 공유·공개·화면: 초대(3명), 공개 범위, 작품 페이지, 공개 열람 확인 창, 계정 화면, 신고로 내림
 10. 3명 실시간 편집 (WebSocket)
 11. 그다음: 변경 기록·되돌리기, 복사해 가기, 좋아요, 수정 제안, 알림 센터, 신고 화면

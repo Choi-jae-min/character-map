@@ -6,8 +6,7 @@ import com.example.charactermap.domain.Account;
 import com.example.charactermap.domain.AccountToken;
 import com.example.charactermap.domain.AccountToken.Kind;
 import com.example.charactermap.domain.RelMap;
-import com.example.charactermap.mail.Mail;
-import com.example.charactermap.mail.Mailer;
+import com.example.charactermap.mail.Outbox;
 import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.MemberRepository;
@@ -48,25 +47,23 @@ public class AccountService {
     private final MapRepository maps;
     private final MemberRepository members;
     private final PasswordEncoder encoder;
-    private final Mailer mailer;
+    private final Outbox outbox;
     private final RateLimiter limiter;
     private final String termsVersion;
-    private final String baseUrl;
     /** 없는 아이디로 로그인할 때도 같은 시간이 걸리게 비교할 해시 */
     private final String dummyHash;
 
     public AccountService(AccountRepository accounts, TokenRepository tokens, MapRepository maps, MemberRepository members,
-                          PasswordEncoder encoder, Mailer mailer, RateLimiter limiter,
-                          @Value("${app.terms-version}") String termsVersion, @Value("${app.base-url}") String baseUrl) {
+                          PasswordEncoder encoder, Outbox outbox, RateLimiter limiter,
+                          @Value("${app.terms-version}") String termsVersion) {
         this.accounts = accounts;
         this.tokens = tokens;
         this.maps = maps;
         this.members = members;
         this.encoder = encoder;
-        this.mailer = mailer;
+        this.outbox = outbox;
         this.limiter = limiter;
         this.termsVersion = termsVersion;
-        this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.dummyHash = encoder.encode("dummy-password-for-timing");
     }
 
@@ -139,10 +136,10 @@ public class AccountService {
             return;
         }
         String token = issue(a, Kind.RESET, RESET_TTL);
-        send(new Mail(a.getEmail(), "[등장인물 관계도] 비밀번호 재설정",
+        outbox.send(a.getEmail(), "비밀번호 재설정",
                 "아이디: " + a.getUsername() + "\n\n아래 링크에서 30분 안에 새 비밀번호를 정해 주세요. 링크는 한 번만 쓸 수 있어요.\n"
-                        + baseUrl + "/reset?token=" + token
-                        + "\n\n요청하지 않았다면 이 메일을 무시해 주세요."));
+                        + outbox.link("/reset?token=" + token)
+                        + "\n\n요청하지 않았다면 이 메일을 무시해 주세요.");
     }
 
     /** 새 비밀번호. 이 계정의 모든 세션이 끊긴다 (authVersion이 오름). */
@@ -190,10 +187,10 @@ public class AccountService {
 
     private void sendVerify(Account a) {
         String token = issue(a, Kind.VERIFY, VERIFY_TTL);
-        send(new Mail(a.getEmail(), "[등장인물 관계도] 이메일 인증",
+        outbox.send(a.getEmail(), "이메일 인증",
                 a.getUsername() + "님, 가입해 주셔서 고마워요.\n\n아래 링크를 24시간 안에 눌러 이메일 인증을 끝내 주세요.\n"
-                        + baseUrl + "/verify?token=" + token
-                        + "\n\n가입하지 않았다면 이 메일을 무시해 주세요."));
+                        + outbox.link("/verify?token=" + token)
+                        + "\n\n가입하지 않았다면 이 메일을 무시해 주세요.");
     }
 
     /** 앞서 보낸 같은 종류 토큰은 못 쓰게 하고 새 토큰을 만든다. 원문은 메일로만 나간다. */
@@ -213,15 +210,6 @@ public class AccountService {
             throw new ApiError(HttpStatus.GONE, "TOKEN_EXPIRED", "링크가 만료됐거나 이미 썼어요. 다시 요청해 주세요.");
         }
         return t;
-    }
-
-    private void send(Mail m) {
-        try {
-            mailer.send(m);
-        } catch (RuntimeException e) {
-            // 메일이 실패해도 가입·요청은 남긴다. 사용자는 다시 보내기를 할 수 있다.
-            log.warn("메일을 보내지 못했어요: {}", e.getMessage());
-        }
     }
 
     private static void checkPassword(String password, String username) {

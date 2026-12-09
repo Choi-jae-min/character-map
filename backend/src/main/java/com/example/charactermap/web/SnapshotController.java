@@ -45,7 +45,7 @@ public class SnapshotController {
     @PatchMapping("/snapshots/{id}")
     public SnapshotSummary update(@PathVariable Long id, @Valid @RequestBody UpdateSnapshot body) {
         guard.editSnapshot(id);
-        return snapshots.update(id, body.name(), body.episode(), body.clearEpisode());
+        return snapshots.update(id, body.name(), body.episode(), Boolean.TRUE.equals(body.clearEpisode()));
     }
 
     /** 예전 저장 방식(관계 글). 화면이 한 줄씩 저장으로 옮긴 뒤 비울 때 쓴다. */

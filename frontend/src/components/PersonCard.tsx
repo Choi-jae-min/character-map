@@ -10,6 +10,8 @@ export type PersonView = {
   dead: boolean
   dim: boolean
   picked: boolean
+  /** 사진 자리에 이름 첫 글자 (사진 없이 내보낼 때, 정책 5장) */
+  letter?: boolean
 }
 
 interface Props {
@@ -32,7 +34,13 @@ export function PersonCard({ p, activeAff, onAff }: Props) {
   return (
     <div className={cls}>
       <span className="thumb">
-        {p.photoUrl ? <img src={p.photoUrl} alt="" draggable={false} /> : <PhotoIcon size={p.main ? 24 : 20} />}
+        {p.photoUrl ? (
+          <img src={p.photoUrl} alt="" draggable={false} />
+        ) : p.letter ? (
+          <b className="letter">{p.name.slice(0, 1)}</b>
+        ) : (
+          <PhotoIcon size={p.main ? 24 : 20} />
+        )}
       </span>
       <span className="who">
         <span className="name">{p.name}</span>

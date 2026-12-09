@@ -19,6 +19,13 @@ public interface MemberRepository extends JpaRepository<MapMember, Long> {
 
     long countByMapId(Long mapId);
 
+    @Query("select m.seat from MapMember m where m.map.id = :mapId")
+    List<Short> seatsOf(Long mapId);
+
+    /** 내가 공동작업자로 들어간 관계도들 (최근에 고친 순). */
+    @Query("select m.map from MapMember m where m.account.id = :accountId order by m.map.updatedAt desc")
+    List<com.example.charactermap.domain.RelMap> mapsOf(Long accountId);
+
     @Modifying
     @Query("delete from MapMember m where m.account.id = :accountId")
     void deleteByAccountId(Long accountId);
