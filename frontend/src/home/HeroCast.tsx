@@ -25,7 +25,6 @@ export function HeroCast() {
       aria-label="직접 지어낸 예시 인물: 가운데 이서하, 왼쪽 카엘, 오른쪽 레아. 카엘은 이서하를 짝사랑하고, 레아와 이서하는 비밀 연인이에요."
     >
       <div className="cast-orbit" aria-hidden="true" />
-      <span className="cast-kicker">{broken.length ? '이서하 · 카엘 · 레아' : '세 사람, 서로 다른 마음'}</span>
       {CAST.filter((c) => !broken.includes(c.id)).map((c) => (
         <picture key={c.id}>
           <source type="image/webp" srcSet={srcSet(c.id, 'webp')} sizes={c.sizes} />
