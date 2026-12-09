@@ -1,0 +1,26 @@
+[
+  {
+    "id": "seoha-cutout",
+    "prompt": "Use case: stylized-concept. Create ONE original fictional anime fantasy character cutout for layered website hero, central lead: adult woman age 25, long flowing midnight blue hair, amber eyes, tailored ivory academy coat over dark navy dress, one hand holding a closed charcoal book at hip, poised confident expression, lively cloth silhouette. Polished Korean fantasy webtoon/anime illustration, expressive detailed face, refined line art, soft cel shading and painterly fabric highlights, coherent neutral studio lighting. THREE-QUARTER BODY from head to mid-thigh, upright standing pose, entire head and both shoulders and elbows comfortably visible with generous transparent margin. Portrait aspect ratio. TRUE TRANSPARENT BACKGROUND WITH ALPHA: isolated character only, no ground, no scenery, no rectangle, no halo, no backdrop, no text/logos/watermarks. Distinct original design; no existing franchise, no copying provided reference characters. Attractive adult editorial fantasy, fully clothed. Intended to overlap other separate figures while keeping every face visible; clean alpha silhouette and softly flowing hair/clothes.",
+    "tool": "image_gen.imagegen",
+    "date": "2026-12-09",
+    "references": "Five user images inspected for composition only; not passed as image inputs and not published.",
+    "status": "Exploration, not approved production art"
+  },
+  {
+    "id": "kael-cutout",
+    "prompt": "Use case: stylized-concept. Create ONE original fictional anime fantasy character cutout for layered website hero, supporting left figure: adult man age 28, tousled copper hair, warm brown eyes, athletic knight wearing elegant navy and silver armor with a short deep burgundy cape, relaxed hand at waist, earnest expression, facing slightly to viewer right. Polished Korean fantasy webtoon/anime illustration, expressive detailed face, refined line art, soft cel shading and painterly fabric highlights, coherent neutral studio lighting. THREE-QUARTER BODY from head to mid-thigh, upright standing pose, entire head and both shoulders and elbows comfortably visible with generous transparent margin. Portrait aspect ratio. TRUE TRANSPARENT BACKGROUND WITH ALPHA: isolated character only, no ground, no scenery, no rectangle, no halo, no backdrop, no text/logos/watermarks. Distinct original design; no existing franchise, no copying provided reference characters. Attractive adult editorial fantasy, fully clothed. Intended to overlap other separate figures while keeping every face visible; clean alpha silhouette and softly flowing hair/clothes.",
+    "tool": "image_gen.imagegen",
+    "date": "2026-12-09",
+    "references": "Five user images inspected for composition only; not passed as image inputs and not published.",
+    "status": "Exploration, not approved production art"
+  },
+  {
+    "id": "lea-cutout",
+    "prompt": "Use case: stylized-concept. Create ONE original fictional anime fantasy character cutout for layered website hero, supporting right figure: adult woman age 27, long pale silver hair with a subtle violet tint tied half-up, teal eyes, elegant plum and charcoal fantasy court dress with refined gold trim, one hand near collar, composed expression, facing slightly to viewer left. Polished Korean fantasy webtoon/anime illustration, expressive detailed face, refined line art, soft cel shading and painterly fabric highlights, coherent neutral studio lighting. THREE-QUARTER BODY from head to mid-thigh, upright standing pose, entire head and both shoulders and elbows comfortably visible with generous transparent margin. Portrait aspect ratio. TRUE TRANSPARENT BACKGROUND WITH ALPHA: isolated character only, no ground, no scenery, no rectangle, no halo, no backdrop, no text/logos/watermarks. Distinct original design; no existing franchise, no copying provided reference characters. Attractive adult editorial fantasy, fully clothed. Intended to overlap other separate figures while keeping every face visible; clean alpha silhouette and softly flowing hair/clothes.",
+    "tool": "image_gen.imagegen",
+    "date": "2026-12-09",
+    "references": "Five user images inspected for composition only; not passed as image inputs and not published.",
+    "status": "Exploration, not approved production art"
+  }
+]
