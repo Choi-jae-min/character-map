@@ -117,15 +117,16 @@ backend/src/main/java/com/example/charactermap
 │                 Invite(초대, 7일), AdminLog(운영자 처리 기록)
 ├── repository/   WorkRepository, MapRepository, SnapshotRepository, AffiliationRepository, AccountRepository,
 │                 TokenRepository, MemberRepository, InviteRepository, AdminLogRepository (getOrThrow: 없으면 404)
-├── service/      WorkService(작품·찾기·장르), MapService(관계도), HomeService(홈 내 관계도·숫자), SnapshotService(시점·복사·회차), RelationService(관계 목록),
-│                 CardService(인물 카드·위치·사진), AffiliationService(소속),
+├── service/      WorkService(작품·찾기·장르), MapService(관계도), HomeService(홈 내 관계도·숫자), SnapshotService(시점 읽기),
+│                 OpService(한 줄 단위 연산: 순서·충돌·중복 막기·기록), CardService(사진·공개 여부),
 │                 AccountService(가입·인증·로그인·재설정·탈퇴), AccessGuard(관계도마다 읽기·편집 권한),
 │                 ShareService(초대·수락·멤버·공개 범위·지우기), AdminService(신고로 내림)
-├── share/        AccessChanged (볼 수 있는 사람이 바뀜 → 5단계 실시간 연결 끊기)
+├── share/        AccessChanged (볼 수 있는 사람이 바뀜 → 실시간 연결 끊기)
+├── live/         Hub(관계도별 연결 목록·알림·끊기), LiveSocket(/ws/maps/{id}), Handshake(세션·권한 확인), Peer, LiveConfig
 ├── security/     SecurityConfig(세션·CSRF·주소별 규칙), SessionCheck(비밀번호를 바꾸면 옛 세션 끊기), RateLimiter(횟수 제한),
 │                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정)
 ├── mail/         Mailer: LogMailer(로그·파일, 기본), SesMailer(AWS SES), Outbox(실패해도 요청은 남기고 링크 붙이기)
-├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, AffiliationController,
+├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, OpController,
 │   │             AuthController, AccountController, InviteController, AdminController, ApiExceptionHandler (오류를 {detail, code} 응답으로)
 │   └── dto/      응답 모양(MapDetail, SnapshotDetail, CardDto, RelationDto …)과 요청 모양(Requests, AccountDtos)
 ├── common/       NotFoundException, BadRequestException, ApiError(상태·코드)
@@ -138,6 +139,7 @@ frontend/src
 ├── work/             작품 페이지
 ├── share/            공유 창, 공개 열람 확인 창, 이미지 저장 창, 읽기 전용 옆 칸
 ├── App.tsx           관계도 편집 화면
+├── live/             실시간: useLive(연결·다시 연결·놓친 연산 받기), ops(연산 모양), ConflictDialog(충돌 창)
 ├── home/             홈 화면: Home, SiteHeader, WorkSearch, HeroMap, TypedLine, Ribbon, MyMaps,
 │                     PopularMaps·FreshSnapshots(숨김), BrowseWorks, home.css
 ├── features.ts       아직 숨겨 둔 홈 섹션 켜고 끄기
@@ -158,6 +160,7 @@ frontend/src
 계약은 [docs/api/openapi.yaml](docs/api/openapi.yaml)이에요. 권한(정책 5장): 비공개 관계도는 멤버만 보고(아니면 404), 전체 공개는 누구나 읽어요. 바꾸는 요청은 멤버만 (비회원 401, 비멤버 403).
 Postman으로 확인: `postman collection run docs/api/stage3.postman_collection.json --env-var admin=<아이디> --env-var adminPass=<비밀번호>`,
 4단계는 `stage4.postman_collection.json`에 인증을 마친 회원 둘도 넘겨요 (`userA passA userB passB emailB`).
+5단계(실시간)는 `stage5.postman_collection.json`에 셋째 회원(`userC passC`)도 넘겨요. 실시간 설계는 [docs/realtime.md](docs/realtime.md), 부하 측정은 [docs/load/README.md](docs/load/README.md)에 있어요.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
@@ -181,14 +184,11 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 | GET / PATCH | /api/works/{id} | 공용 작품 정보 / 고치기 `{title?, genre?}` (운영자만, genre `""`는 장르 지우기) |
 | POST | /api/maps | 새 관계도 `{workId}` (빈 시점 "처음"과 함께) |
 | GET | /api/maps/{id} | 관계도(작품 정보, 작성자, 공개 범위, 시점·소속 목록) |
-| POST | /api/maps/{id}/snapshots | 새 시점 `{name, copyFrom, episode?}` (copyFrom 시점을 복사) |
-| GET / PATCH | /api/snapshots/{id} | 시점의 관계·인물 카드 / 이름·회차 바꾸기 `{name?, episode?, clearEpisode?}` |
-| PUT | /api/snapshots/{id}/relations | 관계 목록 통째로 저장 |
-| PUT / DELETE | /api/snapshots/{id}/cards | 인물 카드 저장 / 지우기 `?name=` |
-| PUT / DELETE | /api/snapshots/{id}/positions | 카드 위치 저장 / 초기화 |
-| GET / PUT / DELETE | /api/snapshots/{id}/photo?name= | 카드 사진 |
-| POST | /api/maps/{id}/affiliations | 소속 만들기 (같은 이름이 있으면 그걸 돌려줌) |
-| PATCH / DELETE | /api/affiliations/{id} | 소속 이름 바꾸기 / 지우기 (모든 시점에 반영) |
+| GET | /api/snapshots/{id} | 시점의 관계·인물 카드 (줄마다 `rev`) |
+| POST | /api/maps/{id}/ops | 한 줄 단위 연산 `{type, clientOpId, …}` (관계·카드·위치·소속·시점). 남이 먼저 고쳤으면 409 `{by, mine, theirs}` |
+| GET | /api/maps/{id}/ops?after={seq} | 놓친 연산 (500개가 넘거나 지워졌으면 `reload`) |
+| GET / PUT / DELETE | /api/snapshots/{id}/photo?name= | 카드 사진 (올리기·지우기도 연산으로 알림) |
+| WebSocket | /ws/maps/{id} | 실시간 연결 (멤버만, Origin·세션 확인). 연산 알림·끄는 중 위치·함께 편집 중인 사람 |
 
 ## 진행 단계
 
@@ -204,5 +204,5 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 7. 표 이전 도구(Flyway), 작품·관계도 분리, 시점 회차
 8. 계정: 가입, 이메일 인증, 로그인, 비밀번호 재설정, 탈퇴, API 권한 검사 (서버. 화면은 9단계)
 9. 공유·공개·화면: 초대(3명), 공개 범위, 작품 페이지, 공개 열람 확인 창, 계정 화면, 신고로 내림
-10. 3명 실시간 편집 (WebSocket)
+10. 3명 실시간 편집 (WebSocket) ✅ ([설계](docs/realtime.md), [부하 측정](docs/load/README.md))
 11. 그다음: 변경 기록·되돌리기, 복사해 가기, 좋아요, 수정 제안, 알림 센터, 신고 화면
