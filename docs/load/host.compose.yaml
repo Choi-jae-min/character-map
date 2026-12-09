@@ -1,0 +1,47 @@
+# 2GB 호스트 전체를 로컬에서 띄워 보는 측정용 겹침 파일 (verify.md 1절).
+# 메모리 상한·서비스 구성은 deploy/compose.yaml 그대로 쓰고, 이미지·비밀번호·주소만 로컬 값으로 바꾼다.
+#   docker compose -p cm-host -f deploy/compose.yaml -f docs/load/host.compose.yaml --profile prod up -d
+# 운영·dev 서버나 DB는 쓰지 않는다. 앞단 Caddy: dev → localhost:18080, 운영 → localhost:18081
+x-backend-env: &backend-env
+  COOKIE_SECURE: "false"
+  MAIL_PROVIDER: log
+  ADMIN_USERNAME: boss
+  ADMIN_PASSWORD: admin-pass-1234
+  ADMIN_EMAIL: boss@example.com
+
+services:
+  postgres:
+    env_file: !reset []
+    environment:
+      POSTGRES_PASSWORD: postgres-local
+    volumes:
+      - ../docs/load/host/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+  backend-dev:
+    image: ${BACKEND_IMAGE:-cm-backend:verify}
+    env_file: !reset []
+    environment:
+      <<: *backend-env
+      DB_PASSWORD: cm-dev-local
+      APP_BASE_URL: http://localhost:18080
+  backend-prod:
+    image: ${BACKEND_IMAGE:-cm-backend:verify}
+    env_file: !reset []
+    environment:
+      <<: *backend-env
+      DB_PASSWORD: cm-prod-local
+      APP_BASE_URL: http://localhost:18081
+  web-dev:
+    image: ${WEB_IMAGE:-cm-web:verify}
+  web-prod:
+    image: ${WEB_IMAGE:-cm-web:verify}
+  caddy:
+    environment:
+      DEV_HOST: ":80"
+      PROD_HOST: ""
+    ports: !override
+      - "18080:80"
+      - "18081:8081"
+    volumes: !override
+      - ./caddy:/etc/caddy:ro
+      - ../docs/load/host/caddy:/etc/caddy-generated:ro
+      - caddy_data:/data

@@ -20,9 +20,9 @@ public class CardService {
 
     @Transactional(readOnly = true)
     public Optional<Photo> photo(Long snapshotId, String name) {
-        return snapshots.getOrThrow(snapshotId).findCard(name)
-                .filter(c -> c.getPhoto() != null)
-                .map(c -> new Photo(c.getPhoto(), c.getPhotoType(), c.getPhotoVersion()));
+        // 시점의 카드를 통째로 읽지 않고 그 인물의 사진 칸만 읽는다 (Hibernate 바이트코드 보강이 없어 @Basic(LAZY)는 듣지 않는다).
+        return snapshots.photoOf(snapshotId, name)
+                .map(p -> new Photo(p.getPhoto(), p.getPhotoType(), p.getPhotoVersion()));
     }
 
     @Transactional(readOnly = true)

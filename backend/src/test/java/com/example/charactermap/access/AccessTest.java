@@ -141,6 +141,34 @@ class AccessTest extends ApiTest {
         mvc.perform(as(who, json(post("/api/maps"), "{\"workId\":" + workId + "}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
     }
 
+    /**
+     * 공개 철회 (정책 2장·5장 "사진과 캐시"): 공개일 때 받은 사진은 public 1분 캐시였지만,
+     * 비공개로 돌리거나 신고로 내리면 서버는 바로 비멤버에게 404를 주고, 멤버에게는 private no-cache로 바꿔 준다.
+     */
+    @org.junit.jupiter.api.Test
+    void withdrawingPublicStopsPhotoAndCache() throws Exception {
+        visibility(Visibility.PUBLIC);
+        String etag = mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=60, public"))
+                .andReturn().getResponse().getHeader("ETag");
+
+        visibility(Visibility.PRIVATE);
+        for (Who who : new Who[]{Who.ANON, Who.STRANGER, Who.ADMIN}) {
+            mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가").header("If-None-Match", etag)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().isNotFound());
+        }
+        mvc.perform(as(Who.EDITOR, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache, private"));
+
+        // 신고로 내림도 같다 (공개 상태로 남아 있어도 비공개처럼)
+        visibility(Visibility.PUBLIC);
+        tx.executeWithoutResult(s -> maps.getOrThrow(mapId).hide("시험"));
+        mvc.perform(as(Who.ANON, get("/api/snapshots/" + snapId + "/photo").param("name", "가"))).andExpect(status().isNotFound());
+        mvc.perform(as(Who.OWNER, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache, private"));
+    }
+
     @org.junit.jupiter.api.Test
     void privatePhotoRevalidatesWithEtag() throws Exception {
         visibility(Visibility.PRIVATE);

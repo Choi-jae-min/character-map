@@ -182,6 +182,21 @@ class OpTest extends ApiTest {
     }
 
     @Test
+    void tooManyMissedOpsAskForReload() throws Exception {
+        int n = com.example.charactermap.service.OpService.REPLAY_MAX + 1;
+        java.util.List<com.example.charactermap.domain.MapOp> rows = new java.util.ArrayList<>();
+        for (int i = 1; i <= n; i++) {
+            rows.add(new com.example.charactermap.domain.MapOp(mapId, i, owner.getId(), "r" + i, "position.set", null, "{\"seq\":" + i + "}"));
+        }
+        ops.saveAll(rows);
+        // 501개 놓쳤으면 다시 읽기, 딱 500개면 그대로 돌려준다
+        mvc.perform(get("/api/maps/" + mapId + "/ops").param("after", "0").session(editorS))
+                .andExpect(jsonPath("$.reload").value(true)).andExpect(jsonPath("$.ops", hasSize(0)));
+        mvc.perform(get("/api/maps/" + mapId + "/ops").param("after", "1").session(editorS))
+                .andExpect(jsonPath("$.reload").value(false)).andExpect(jsonPath("$.ops", hasSize(n - 1)));
+    }
+
+    @Test
     void missedOpsComeBackInOrder() throws Exception {
         addRelation("가", "나", "친구");
         addRelation("나", "다", "원수");

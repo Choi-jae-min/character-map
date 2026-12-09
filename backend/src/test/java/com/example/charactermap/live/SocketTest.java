@@ -228,9 +228,33 @@ class SocketTest extends ApiTest {
         assertThat(anon.refused(ORIGIN, mapId)).isEqualTo(401);
         Browser o = new Browser().login(owner);
         assertThat(o.refused("https://evil.example", mapId)).isEqualTo(403);
+        assertThat(new Browser().login(editor).refused(ORIGIN, mapId)).isEqualTo(101);
         assertThat(o.refused(ORIGIN, 999_999)).isEqualTo(404);
         assertThat(o.refused(ORIGIN, mapId)).isEqualTo(101);
-        assertThat(new Browser().login(editor).refused(ORIGIN, mapId)).isEqualTo(101);
+    }
+
+    /** 운영자도 멤버가 아니면 붙지 못한다: 비공개는 404(있는지도 모름), 공개는 403 (정책 5장 권한 표). */
+    @Test
+    void adminWhoIsNotMemberCannotConnect() throws Exception {
+        Browser admin = new Browser().login("boss", "admin-pass-1234");
+        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(404);
+        visibility(Visibility.PUBLIC);
+        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
+    }
+
+    /** 세션이 만료되면(7일, 서버가 지움) 그 세션의 연결이 4401로 끊기고 다시 붙지 못한다. */
+    @Test
+    void expiredSessionIsCutOff() throws Exception {
+        Browser e1 = new Browser().login(editor), e2 = new Browser().login(editor);
+        Conn c1 = e1.connect(), c2 = e2.connect();
+        var tomcat = ((org.springframework.boot.tomcat.TomcatWebServer)
+                ((org.springframework.boot.web.server.context.WebServerApplicationContext) ctx).getWebServer()).getTomcat();
+        var context = (org.apache.catalina.Context) tomcat.getHost().findChildren()[0];
+        context.getManager().findSession(e1.cookies.get("JSESSIONID")).expire();
+        assertThat(c1.closeCode()).isEqualTo(4401);
+        assertThat(e1.refused(ORIGIN, mapId)).isEqualTo(401);
+        c2.send("{\"t\":\"ping\"}");
+        c2.next("pong");
     }
 
     @Test

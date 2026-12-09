@@ -24,7 +24,8 @@
 
 ```bash
 # 1) 빈 로컬 DB에 서버를 한 번 띄워 표를 만든 뒤 회원·관계도 넣기 (live.js는 비밀번호 pass-word-1로 로그인하니 그 BCrypt 해시)
-psql -v hash='<bcrypt 해시>' -f docs/load/seed.sql <로컬 DB>
+#    서버는 DelegatingPasswordEncoder라 해시 앞에 {bcrypt}를 붙여야 해요. 없으면 로그인이 500이에요.
+psql -v hash='{bcrypt}<bcrypt 해시>' -f docs/load/seed.sql <로컬 DB>
 # 2) 서버와 같은 도커 네트워크에서
 docker run --rm --network <네트워크> -v "$PWD/docs/load:/scripts:ro" grafana/k6 run \
   -e BASE=http://<서버>:8080 -e CONNS=30 -e FIRST_MAP=<첫 관계도 id> /scripts/live.js
@@ -54,7 +55,8 @@ docker run --rm --network <네트워크> -v "$PWD/docs/load:/scripts:ro" grafana
 | 20 | 128 | 9.8 | 1.06s | 3.0MB/s (보기 한 번 약 306KB) | 약 100% | 377MiB | 0 |
 | 50 | 131 | 10.1 | 2.05s | 3.1MB/s | 약 100% | 413MiB | 0 |
 
-- 초당 보기 10번 언저리에서 CPU가 먼저 차요. 사진 한 장을 줄 때 시점의 카드 사진을 모두 읽는 것이 가장 의심돼요 → 다음에 사진만 읽는 쿼리로 바꾸기를 제안해요(이번에는 측정만).
+- 초당 보기 10번 언저리에서 CPU가 먼저 차요. 사진 한 장을 줄 때 시점의 카드 사진을 모두 읽는 것이 가장 의심돼요.
+- **고침 (최종 검증):** 사진 한 장을 줄 때 사진 칸만 읽게 바꿨어요. 같은 날 같은 조건(2코어)으로 고치기 전·뒤를 다시 재니 20명 41.8 → 48.1 보기/초, 50명 65.0 → 74.5 보기/초, 메모리 최대 467 → 395MiB였어요. 이 표의 10번/초는 그날 다시 나오지 않았어요. 자세한 건 [verify.md](verify.md) 2절.
 - 사진은 `Cache-Control: public, max-age=60`이라 실제로는 브라우저가 다시 받지 않아요.
 
 ## 비용 다시 계산
@@ -88,6 +90,7 @@ docker run --rm --network <네트워크> -v "$PWD/docs/load:/scripts:ro" grafana
 
 ### EC2 크기
 
-- **지금 t4g.small(2GiB)로 충분해요.** 640MB 한도 안에서 동시 연결 100개가 367MiB, 공개 보기를 몰아도 413MiB였어요.
+- **조건부로 t4g.small(2GiB)** 이에요 ([verify.md](verify.md) 1절). 처음에는 640MB 컨테이너 하나만 쟀어요(동시 연결 100개 367MiB, 공개 보기 413MiB). 호스트 구성 전체(dev·운영 백엔드, Postgres, Caddy, web 2개)를 compose 상한 그대로 띄워 다시 재니 컨테이너 합계가 가만히 688MiB, 운영만 바쁠 때 970MiB, 둘 다 바쁠 때 1234MiB였어요.
+- OS 몫·서버 스왑·Graviton은 재지 못했어요. OS 몫을 250~400MiB로 잡으면 1.5~1.6GiB라 들어가지만, 상한 합계(1920MiB)와 OS 몫을 더하면 2GiB를 넘어요. 배포 뒤 서버에서 `free -m`으로 가만히 있을 때 used 1.1GiB 아래, 쓰는 동안 스왑이 거의 0인지 확인하는 것이 조건이에요.
 - 늘릴 때: 운영에서 서버 메모리가 550MB를 넘거나 스왑을 쓰기 시작하면 → 최소 **t4g.medium (4GiB, 월 약 $30.37, +$15.18)**. 그때 컨테이너 한도도 같이 올려요.
 - CPU는 공개 보기(사진)에서 먼저 차요. 크기를 늘리기 전에 사진 쿼리 고치기와 Caddy 캐시가 먼저예요.
