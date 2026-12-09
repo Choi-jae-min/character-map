@@ -26,8 +26,10 @@ public class HomeService {
         this.maps = maps;
     }
 
-    public HomeDto home() {
-        return summarize(maps.findAllByOrderByUpdatedAtDesc());
+    /** 로그인한 사람이 작성한 관계도. 비회원이면 비어 있다. */
+    public HomeDto home(Long userId) {
+        if (userId == null) return summarize(List.of());
+        return summarize(maps.findByOwnerIdOrderByUpdatedAtDesc(userId));
     }
 
     static HomeDto summarize(List<RelMap> list) {

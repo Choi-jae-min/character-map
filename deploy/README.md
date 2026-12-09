@@ -59,6 +59,21 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 | `/charactermap/dev/BASIC_AUTH_PASSWORD` | SecureString | dev 잠금 비밀번호 |
 | `/charactermap/prod/DB_PASSWORD` | SecureString | 운영 DB 비밀번호 (나중에) |
 | `/charactermap/shared/PROD_HOST` | String | 운영 주소 (나중에) |
+| `/charactermap/{env}/ADMIN_USERNAME` | String | 운영자 아이디 (영문 소문자·숫자·밑줄 4~20자) |
+| `/charactermap/{env}/ADMIN_PASSWORD` | SecureString | 운영자 비밀번호 (8~64자) |
+| `/charactermap/{env}/ADMIN_EMAIL` | String | 운영자 이메일 |
+| `/charactermap/{env}/APP_BASE_URL` | String | 메일 링크 앞부분, 예: `https://13-125-1-2.sslip.io` |
+| `/charactermap/{env}/MAIL_PROVIDER` | String | `log`(기본, 보내지 않음) 또는 `ses`. **도메인·발신 주소·SES 샌드박스 해제 전에는 `log`로 둬요** |
+| `/charactermap/{env}/MAIL_FROM` | String | 발신 주소 (SES에서 인증한 주소, **미정**) |
+| `/charactermap/{env}/MAIL_REGION` | String | SES 리전 (기본 `ap-northeast-2`) |
+
+`/charactermap/{env}/` 아래 값은 `deploy.sh`가 모두 읽어 백엔드 환경 변수로 넣어요. 새 값을 넣을 때 코드를 고칠 필요는 없어요.
+
+메일(SES)을 켜려면 (공개 배포 전, **아직 안 함**):
+1. 도메인을 정하고 SES에서 도메인 인증(DKIM)
+2. SES 샌드박스 해제 신청 (해제 전에는 인증한 주소로만 보낼 수 있어요)
+3. 서버 IAM 역할에 [`iam-policy.json`](iam-policy.json)의 `SesSend` 권한(`SES_IDENTITY_ARN`을 바꿔서)
+4. `MAIL_PROVIDER=ses`, `MAIL_FROM` 넣고 다시 배포
 
 ### 6. EBS 스냅샷 자동화
 EC2 → 수명 주기 관리자(Data Lifecycle Manager) → 정책 만들기 → 이 서버 볼륨, 매일 1회, 7개 보관

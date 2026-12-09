@@ -1,5 +1,6 @@
 package com.example.charactermap.web;
 
+import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.Requests.CreateWork;
 import com.example.charactermap.web.dto.Requests.UpdateWork;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** 공용 작품 정보 */
+/** 공용 작품 정보 (정책 6장): 누구나 찾고, 회원은 등록하고, 고치기는 운영자만. */
 @RestController
 @RequestMapping("/api/works")
 public class WorkController {
@@ -40,6 +41,7 @@ public class WorkController {
 
     @PatchMapping("/{id}")
     public WorkInfo update(@PathVariable Long id, @Valid @RequestBody UpdateWork body) {
+        AccessGuard.requireAdmin();
         return works.update(id, body.title(), body.genre());
     }
 }

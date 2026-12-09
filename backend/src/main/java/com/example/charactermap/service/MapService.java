@@ -1,7 +1,7 @@
 package com.example.charactermap.service;
 
-import com.example.charactermap.domain.Account;
 import com.example.charactermap.domain.RelMap;
+import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
 import com.example.charactermap.web.dto.MapDetail;
@@ -16,20 +16,22 @@ public class MapService {
 
     private final MapRepository maps;
     private final WorkRepository works;
+    private final AccountRepository accounts;
 
-    public MapService(MapRepository maps, WorkRepository works) {
+    public MapService(MapRepository maps, WorkRepository works, AccountRepository accounts) {
         this.maps = maps;
         this.works = works;
+        this.accounts = accounts;
     }
 
-    public MapDetail create(Long workId, Account owner, String firstSnapshot) {
-        RelMap m = new RelMap(works.getOrThrow(workId), owner);
+    public MapDetail create(Long workId, Long ownerId, String firstSnapshot) {
+        RelMap m = new RelMap(works.getOrThrow(workId), accounts.findById(ownerId).orElseThrow());
         m.addSnapshot(firstSnapshot, "");
-        return MapDetail.of(maps.save(m));
+        return MapDetail.of(maps.save(m), "owner");
     }
 
     @Transactional(readOnly = true)
-    public MapDetail get(Long id) {
-        return MapDetail.of(maps.getOrThrow(id));
+    public MapDetail get(Long id, AccessGuard.Role role) {
+        return MapDetail.of(maps.getOrThrow(id), role.name().toLowerCase());
     }
 }

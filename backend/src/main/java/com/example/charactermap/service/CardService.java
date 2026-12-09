@@ -28,7 +28,7 @@ public class CardService {
         this.snapshots = snapshots;
     }
 
-    public record Photo(byte[] bytes, String type) {}
+    public record Photo(byte[] bytes, String type, int version) {}
 
     public CardDto update(Long snapshotId, UpdateCard body) {
         Snapshot s = snapshots.getOrThrow(snapshotId);
@@ -87,6 +87,11 @@ public class CardService {
     public Optional<Photo> photo(Long snapshotId, String name) {
         return snapshots.getOrThrow(snapshotId).findCard(name)
                 .filter(c -> c.getPhoto() != null)
-                .map(c -> new Photo(c.getPhoto(), c.getPhotoType()));
+                .map(c -> new Photo(c.getPhoto(), c.getPhotoType(), c.getPhotoVersion()));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPublic(Long snapshotId) {
+        return snapshots.getOrThrow(snapshotId).getMap().getVisibility() == com.example.charactermap.domain.Visibility.PUBLIC;
     }
 }

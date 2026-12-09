@@ -11,6 +11,8 @@ public interface MapRepository extends JpaRepository<RelMap, Long> {
 
     List<RelMap> findByWorkIdOrderByUpdatedAtDesc(Long workId);
 
+    List<RelMap> findByOwnerIdOrderByUpdatedAtDesc(Long ownerId);
+
     default RelMap getOrThrow(Long id) {
         return findById(id).orElseThrow(() -> new NotFoundException("관계도가 없어요: " + id));
     }
