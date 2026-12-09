@@ -83,7 +83,7 @@ export function Home() {
       </main>
       {FEATURES.freshSnapshots && <FreshSnapshots items={FRESH} />}
       <div className="home-main">
-        <BrowseWorks works={works} error={error} />
+        <BrowseWorks works={works} error={error} mode={mode} />
       </div>
       <footer className="site-foot">
         <div>

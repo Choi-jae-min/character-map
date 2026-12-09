@@ -136,6 +136,10 @@
 .work-rows a:hover { background: var(--panel); }
 .work-rows .count { min-width: 76px; text-align: right; }
 .rows-empty { padding: 20px 4px; }
+.work-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.work-grid > li { display: flex; }
+.work-grid .map-card { flex: 1 1 auto; }
+.map-thumb-empty { display: grid; place-items: center; }
 
 /* ---- 꼬리말 ---- */
 .site-foot { border-top: 1px solid var(--line); }
