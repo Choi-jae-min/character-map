@@ -15,7 +15,7 @@ import { WorkSearch } from './WorkSearch'
 import { Link } from '../router'
 import { Invites } from './Invites'
 import { JoinedMaps } from './JoinedMaps'
-import { loginPath, useSession } from '../account/session'
+import { useSession } from '../account/session'
 import './home.css'
 
 // 공유·복사·공개 범위가 생기면 서버에서 받는다 (개발 순서 2단계). 그 전에는 비어 있어서 섹션이 그려지지 않는다.
@@ -73,13 +73,7 @@ export function Home() {
         {ready && !user ? (
           <section id="mine" className="home-sec login-prompt">
             <h2>로그인하고 내 관계도 만들기</h2>
-            <p className="mute">작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
-            <div className="auth-links">
-              <Link to={loginPath('/')} className="primary">
-                로그인
-              </Link>
-              <Link to="/signup">가입하기</Link>
-            </div>
+            <p className="mute">오른쪽 위 로그인에서 시작해요. 작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
           </section>
         ) : (
           <MyMaps data={home} mode={mode} onNew={startNew} />
