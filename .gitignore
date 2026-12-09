@@ -7,3 +7,15 @@ data/
 *.iml
 .DS_Store
 *.tsbuildinfo
+
+# 로컬 개발 도구 (Serena MCP 설정·캐시, gstack browse 실행 기록)
+.serena/
+.gstack/
+
+# IDE/언어 서버 빌드 산출물 (VS Code Java·Eclipse JDT가 만드는 출력·프로젝트 파일)
+# Gradle 출력은 build/ 이므로 backend/bin/ 과 겹치지 않음
+backend/bin/
+.project
+.classpath
+.settings/
+.factorypath
