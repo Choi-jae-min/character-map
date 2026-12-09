@@ -22,7 +22,7 @@ export function HeroCast() {
   return (
     <figure
       className="cast-hero"
-      aria-label="직접 지어낸 예시 인물: 가운데 이서하, 왼쪽 카엘, 오른쪽 레아. 카엘은 이서하를 짝사랑하고, 레아와 이서하는 비밀 연인이에요."
+      aria-label="직접 지어낸 예시 인물 세 사람: 가운데 이서하, 왼쪽 카엘, 오른쪽 레아."
     >
       <div className="cast-orbit" aria-hidden="true" />
       {CAST.filter((c) => !broken.includes(c.id)).map((c) => (
@@ -44,9 +44,7 @@ export function HeroCast() {
         </picture>
       ))}
       <figcaption>
-        <span className="cast-rel">카엘 → 이서하 · 짝사랑</span>
-        <span className="cast-rel secret">레아 ↔ 이서하 · 비밀 연인</span>
-        <small>직접 지어낸 예시 · 1부 끝 기준</small>
+        <small>직접 지어낸 예시 인물</small>
       </figcaption>
     </figure>
   )
