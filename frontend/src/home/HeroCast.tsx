@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-// 홈 첫 화면 장식 그림 (docs/DESIGN.md 14장). 세 인물 누끼를 겹치고 이름과 관계는 HTML 글자로 둔다.
+// 홈 첫 화면 장식 그림 (docs/DESIGN.md 14장). 세 인물 누끼를 겹친다. 이름표는 두지 않는다.
 // 그림은 이미지 생성 도구로 만든 가상 인물이다. 출처와 예외는 정책 2장과 cutout-provenance.json.
 // 좌표는 docs/design/hero-exploration/layered-hero.html 시안 값이고 home.css에 있다.
 type Cast = { id: string; h640: number; sizes: string; priority: 'high' | 'auto' }
@@ -17,7 +17,7 @@ const srcSet = (id: string, ext: string) =>
   [320, 640].map((w) => `${DIR}/${id}-${VERSION}-${w}.${ext} ${w}w`).join(', ')
 
 export function HeroCast() {
-  // 그림을 못 불러오면 깨진 그림 대신 숨기고 이름·관계 글자만 남긴다.
+  // 그림을 못 불러오면 깨진 그림 대신 숨긴다.
   const [broken, setBroken] = useState<string[]>([])
   return (
     <figure
@@ -43,11 +43,6 @@ export function HeroCast() {
           />
         </picture>
       ))}
-      <span className="cast-name name-kael">카엘</span>
-      <span className="cast-name name-lea">레아</span>
-      <span className="cast-name name-seoha">
-        이서하 <small>아카데미 · 주인공</small>
-      </span>
       <figcaption>
         <span className="cast-rel">카엘 → 이서하 · 짝사랑</span>
         <span className="cast-rel secret">레아 ↔ 이서하 · 비밀 연인</span>
