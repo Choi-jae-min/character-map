@@ -6,6 +6,7 @@ import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.MemberRepository;
 import com.example.charactermap.web.dto.HomeDto;
 import com.example.charactermap.web.dto.HomeDto.MyMap;
+import com.example.charactermap.web.dto.MapThumb;
 import com.example.charactermap.web.dto.HomeDto.Stats;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,7 +64,8 @@ public class HomeService {
         if (s == null) return null;
         return new MyMap(m.getId(), m.getWork().getId(), m.getWork().getTitle(), m.getWork().getGenre(),
                 s.getId(), s.getName(), s.getEpisode(), s.peopleCount(), s.getRelations().size(),
-                editedAt(m, s), m.getVisibility().name().toLowerCase(), m.getOwner().getUsername(), m.isHidden());
+                editedAt(m, s), m.getVisibility().name().toLowerCase(), m.getOwner().getUsername(), m.isHidden(),
+                MapThumb.of(s));
     }
 
     /** 관계도에서 가장 최근에 고친 시점. 고친 때가 같거나 없으면 나중 시점. */

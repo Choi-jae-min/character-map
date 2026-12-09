@@ -115,6 +115,8 @@ class HomeAndWorkTest {
         assertThat(first.snapshotName()).isEqualTo("1화");
         assertThat(first.people()).isEqualTo(3);
         assertThat(first.visibility()).isEqualTo("private");
+        assertThat(first.thumb().people()).hasSize(3); // 비공개여도 내 관계도에는 썸네일
+        assertThat(first.thumb().lines()).hasSize(2);
     }
 
     @Test

@@ -140,6 +140,7 @@ export interface MyMap {
   visibility: Visibility
   owner: string
   hidden: boolean
+  thumb: MapThumbData
 }
 
 export interface ReceivedInvite {
