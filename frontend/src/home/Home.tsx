@@ -5,7 +5,7 @@ import { useTheme } from '../theme'
 import type { HomeData, WorkSummary } from '../types'
 import { BrowseWorks } from './BrowseWorks'
 import { FreshSnapshots, type FreshSnapshot } from './FreshSnapshots'
-import { HeroMap } from './HeroMap'
+import { HeroCast } from './HeroCast'
 import { MyMaps } from './MyMaps'
 import { PopularMaps, type PopularMap } from './PopularMaps'
 import { Ribbon } from './Ribbon'
@@ -64,7 +64,7 @@ export function Home() {
               </p>
             )}
           </div>
-          <HeroMap mode={mode} />
+          <HeroCast />
         </div>
       </section>
       <Ribbon />
