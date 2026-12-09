@@ -8,12 +8,15 @@ import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.OpRepository;
 import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.security.Login;
 import com.example.charactermap.service.OpService;
 import com.example.charactermap.web.dto.Op;
 import org.junit.jupiter.api.RepeatedTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Limit;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -63,15 +66,20 @@ class OpRaceTest {
             int k = i;
             results.add(pool.submit(() -> {
                 go.await();
+                // 화면 요청과 같은 길(권한 확인 → 잠금)로. 권한 확인이 먼저 읽은 관계도로 seq를 정하면 겹친다.
+                var auth = new UsernamePasswordAuthenticationToken(Login.of(admin), null, List.of());
+                SecurityContextHolder.getContext().setAuthentication(auth);
                 try {
                     // 절반은 같은 줄을 rev 1로 고치고, 절반은 새 줄을 더한다
                     Op o = k % 2 == 0
                             ? op(Map.of("clientOpId", "u" + k, "type", "relation.update", "id", rel, "rev", 1, "label", "고침" + k))
                             : op(Map.of("clientOpId", "a" + k, "type", "relation.add", "snapshotId", ids[1], "a", "가", "b", "다" + k, "label", "새 줄"));
-                    ops.applyAs(mapId, admin.getId(), "boss", o);
+                    ops.apply(mapId, admin.getId(), "boss", o);
                     return k % 2 == 0 ? "won" : "added";
                 } catch (ApiError e) {
                     return e.getCode();
+                } finally {
+                    SecurityContextHolder.clearContext();
                 }
             }));
         }

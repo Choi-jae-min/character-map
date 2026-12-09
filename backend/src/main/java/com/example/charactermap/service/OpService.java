@@ -19,6 +19,7 @@ import com.example.charactermap.web.dto.Op;
 import com.example.charactermap.web.dto.RelationDto;
 import com.example.charactermap.web.dto.SnapshotSummary;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -85,7 +86,7 @@ public class OpService {
         if (op == null) throw new BadRequestException("연산이 비어 있어요.");
         String cid = op.clientOpId();
         if (cid == null || cid.isBlank() || cid.length() > 64) throw new BadRequestException("clientOpId가 필요해요 (64자까지).");
-        RelMap m = maps.lockById(mapId).orElseThrow(() -> new NotFoundException("관계도가 없어요: " + mapId));
+        RelMap m = lock(mapId);
         var done = ops.findByMapIdAndAccountIdAndClientOpId(mapId, userId, cid);
         if (done.isPresent()) return done.get().getBody();
         Result r = run(m, op.type() == null ? "" : op.type(), op);
@@ -101,7 +102,7 @@ public class OpService {
         }
         long mapId = guard.mapOfSnapshot(snapshotId);
         guard.edit(mapId);
-        RelMap m = maps.lockById(mapId).orElseThrow();
+        RelMap m = lock(mapId);
         Snapshot s = snapshot(snapshotId, m);
         CharacterCard c = bytes == null ? s.findCard(name).orElse(null) : s.card(name);
         if (c == null) return 0;
@@ -367,6 +368,17 @@ public class OpService {
     }
 
     // ---- 도우미 ----
+
+    /**
+     * 관계도 행을 잠그고(SELECT … FOR UPDATE) 그 순간의 값으로 다시 읽는다.
+     * 권한 확인(guard)이 같은 트랜잭션에서 먼저 읽어 둔 객체를 그대로 쓰면 version이 낡아 seq가 겹친다.
+     */
+    private RelMap lock(Long mapId) {
+        RelMap m = em.find(RelMap.class, mapId);
+        if (m == null) throw new NotFoundException("관계도가 없어요: " + mapId);
+        em.refresh(m, LockModeType.PESSIMISTIC_WRITE);
+        return m;
+    }
 
     private <T> T find(Class<T> type, Long id, String what) {
         T x = id == null ? null : em.find(type, id);

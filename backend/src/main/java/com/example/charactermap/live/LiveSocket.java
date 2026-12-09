@@ -37,7 +37,7 @@ public class LiveSocket extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        // 받는 메시지는 작다 (드래그 위치). 90초 동안 아무것도 없으면 끊는다 (화면은 25초마다 ping).
+        // 받는 메시지는 작다 (드래그 위치). 90초 동안 아무것도 없으면 끊는다 (화면은 20초마다 ping).
         session.setTextMessageSizeLimit(4096);
         session.setBinaryMessageSizeLimit(1024);
         if (session instanceof NativeWebSocketSession n && n.getNativeSession() instanceof jakarta.websocket.Session js) {
