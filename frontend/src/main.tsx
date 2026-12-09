@@ -9,7 +9,7 @@ import { useRoute } from './router'
 
 function Root() {
   const route = useRoute()
-  if (route.page === 'map') return <App key={route.workId} workId={route.workId} snapId={route.snapId} />
+  if (route.page === 'map') return <App key={route.mapId} mapId={route.mapId} snapId={route.snapId} />
   if (route.page === 'terms' || route.page === 'privacy') return <LegalPage key={route.page} doc={route.page} />
   return <Home />
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { api } from '../api'
+import { api, createWorkAndMap, openWork } from '../api'
 import { ETC, genreOptions } from '../genres'
 import { Link, mapPath, navigate } from '../router'
 import type { WorkSummary } from '../types'
@@ -11,7 +11,7 @@ interface Props {
 
 /**
  * 작품 검색 (정책 11장). 있는 작품을 먼저 고르고, 같은 이름의 작품이 없을 때만 새로 만든다.
- * 작품 페이지(6장)가 아직 없어서 작품을 누르면 그 작품의 관계도로 간다.
+ * 작품 페이지(6장)가 아직 없어서 작품을 누르면 그 작품의 관계도(없으면 새로 만듦)로 간다.
  */
 export function WorkSearch({ works, inputRef }: Props) {
   const [q, setQ] = useState('')
@@ -44,15 +44,21 @@ export function WorkSearch({ works, inputRef }: Props) {
     e.preventDefault()
     // 같은 이름의 작품이 있으면 그 작품으로, 결과가 하나뿐이면 그 작품으로
     const pick = exact ?? (hits.length === 1 ? hits[0] : null)
-    if (pick) navigate(mapPath(pick.id))
+    if (pick) go(pick)
+  }
+  const go = async (w: WorkSummary) => {
+    try {
+      navigate(mapPath(await openWork(w)))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
   }
   const create = async () => {
     if (!key || busy) return
     setBusy(true)
     setError(null)
     try {
-      const w = await api.createWork(key, genre)
-      navigate(mapPath(w.id))
+      navigate(mapPath(await createWorkAndMap(key, genre)))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setBusy(false)
@@ -91,7 +97,7 @@ export function WorkSearch({ works, inputRef }: Props) {
         <ul className="search-hits" aria-label="검색 결과">
           {hits.map((w) => (
             <li key={w.id}>
-              <Link to={mapPath(w.id)} className="hit">
+              <Link to={w.mapId ? mapPath(w.mapId) : '#'} className="hit" onClick={(e) => (e.preventDefault(), go(w))}>
                 <b>{w.title}</b>
                 <span className="mute small">{w.genre ?? ETC}</span>
                 <span className="mute small push">관계도 {w.mapCount}개</span>

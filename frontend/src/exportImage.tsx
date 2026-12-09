@@ -5,7 +5,8 @@ import { LabelPill, LineSvg } from './components/LineEdge'
 import { PersonCard, type PersonView } from './components/PersonCard'
 import { layoutLines, type Box } from './geometry'
 import { buildLooks } from './look'
-import type { Relation } from './types'
+import { snapLabel } from './api'
+import type { Relation, SnapshotInfo } from './types'
 
 interface Params {
   people: PersonView[]
@@ -13,7 +14,7 @@ interface Params {
   relations: Relation[]
   colorAll: boolean
   workTitle: string
-  snapName: string
+  snap: SnapshotInfo
 }
 
 const PAD = 56
@@ -66,7 +67,7 @@ export async function exportPng(p: Params) {
           </div>
           <footer className="export-foot" style={{ width }}>
             <b>{p.workTitle}</b>
-            <span className="pill">{p.snapName} 기준</span>
+            <span className="pill">{snapLabel(p.snap)}</span>
             <span className="mute">이 시점까지의 내용이 담겨 있어요</span>
             <span className="mute app">등장인물 관계도로 만듦</span>
           </footer>
@@ -84,7 +85,7 @@ export async function exportPng(p: Params) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${p.workTitle} - ${p.snapName} 관계도.png`.replace(/[\\/:*?"<>|]/g, '_')
+    a.download = `${p.workTitle} - ${p.snap.name} 관계도.png`.replace(/[\\/:*?"<>|]/g, '_')
     document.body.appendChild(a)
     a.click()
     a.remove()

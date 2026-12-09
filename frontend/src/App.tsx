@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
-import { api } from './api'
+import { api, createWorkAndMap, openWork } from './api'
 import { placeMissing } from './layout'
 import { parseText, toText } from './parse'
 import { autoMain, type Box } from './geometry'
@@ -8,7 +8,7 @@ import { personDim, relDim, type Focus } from './look'
 import { suggestColor, ENDED, PLAIN } from './palette'
 import { useTheme } from './theme'
 import { exportPng } from './exportImage'
-import type { Affiliation, Card, Direction, Point, Relation, SnapshotDetail, WorkDetail, WorkSummary } from './types'
+import type { Affiliation, Card, Direction, MapDetail, Point, Relation, SnapshotDetail, SnapshotInfo, WorkSummary } from './types'
 import { RelationMap } from './components/RelationMap'
 import { Header } from './components/Header'
 import { Link, mapPath, navigate } from './router'
@@ -50,12 +50,12 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('이미지 변환 실패'))), 'image/jpeg', 0.85))
 }
 
-/** 관계도 편집 화면 (/maps/{workId}). 홈에서 작품을 고르면 여기로 온다. */
-export default function App({ workId, snapId }: { workId: number; snapId: number | null }) {
+/** 관계도 편집 화면 (/maps/{mapId}). 홈에서 작품을 고르면 여기로 온다. work는 이 관계도(작품 정보 포함)다. */
+export default function App({ mapId, snapId }: { mapId: number; snapId: number | null }) {
   const [mode, toggleTheme] = useTheme()
-  const [work, setWork] = useState<WorkDetail | null>(null)
+  const [work, setWork] = useState<MapDetail | null>(null)
   const [works, setWorks] = useState<WorkSummary[]>([])
-  const [snap, setSnap] = useState<{ id: number; name: string } | null>(null)
+  const [snap, setSnap] = useState<SnapshotInfo | null>(null)
   const [relations, setRelations] = useState<Relation[]>([])
   const [cards, setCards] = useState<Record<string, Card>>({})
   const [labelColors, setLabelColors] = useState<Record<string, string>>({})
@@ -106,7 +106,7 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
       }
       const known: Record<string, Point> = {}
       for (const c of Object.values(cardMap)) if (c.x != null && c.y != null) known[c.name] = { x: c.x, y: c.y }
-      setSnap({ id: s.id, name: s.name })
+      setSnap({ id: s.id, name: s.name, episode: s.episode })
       setRelations(rels)
       setCards(cardMap)
       setLabelColors(s.labelColors)
@@ -119,23 +119,23 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
     [],
   )
 
-  // 주소의 작품을 연다. 시점은 주소의 ?s=, 없으면 그 작품의 마지막 시점.
+  // 주소의 관계도를 연다. 시점은 주소의 ?s=, 없으면 그 관계도의 마지막 시점.
   useEffect(() => {
     ;(async () => {
-      let list: WorkSummary[]
       try {
-        list = await api.works()
+        setWorks(await api.works())
       } catch {
         setLoadError('서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.')
         return
       }
-      setWorks(list)
-      if (!list.some((w) => w.id === workId)) {
+      let w: MapDetail
+      try {
+        w = await api.map(mapId)
+      } catch {
         setLoadError('이 관계도를 찾지 못했어요.')
         return
       }
       try {
-        const w = await api.work(workId)
         setWork(w)
         const s = w.snapshots.find((x) => x.id === snapId) ?? w.snapshots[w.snapshots.length - 1]
         await applySnapshot(await api.snapshot(s.id))
@@ -145,7 +145,7 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
     })()
     // 시점은 처음 열 때만 주소에서 읽는다 (바꿀 때는 주소만 고친다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workId, applySnapshot])
+  }, [mapId, applySnapshot])
 
   // 인물 순서: 카드에 있는 순서, 관계에만 나온 인물은 뒤에
   const names = useMemo(() => {
@@ -339,22 +339,24 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
   const renameWork = (title: string) => {
     if (!work || !title.trim() || title.trim() === work.title) return
     setWork({ ...work, title: title.trim() })
-    setWorks((ws) => ws.map((w) => (w.id === work.id ? { ...w, title: title.trim() } : w)))
-    track(api.renameWork(work.id, title.trim()))
+    setWorks((ws) => ws.map((w) => (w.id === work.workId ? { ...w, title: title.trim() } : w)))
+    track(api.renameWork(work.workId, title.trim()))
   }
   const changeGenre = (genre: string) => {
     if (!work || genre.trim() === (work.genre ?? '')) return
     const g = genre.trim() || null
     setWork({ ...work, genre: g })
-    setWorks((ws) => ws.map((w) => (w.id === work.id ? { ...w, genre: g } : w)))
-    track(api.setGenre(work.id, genre))
+    setWorks((ws) => ws.map((w) => (w.id === work.workId ? { ...w, genre: g } : w)))
+    track(api.setGenre(work.workId, genre))
   }
-  const switchWork = (id: number) => {
-    if (work?.id !== id) navigate(mapPath(id))
+  const switchWork = async (w: WorkSummary) => {
+    if (work?.workId === w.id) return
+    const id = await track(openWork(w))
+    if (id) navigate(mapPath(id))
   }
   const newWork = async (title: string, genre: string) => {
-    const w = await track(api.createWork(title, genre))
-    if (w) navigate(mapPath(w.id))
+    const id = await track(createWorkAndMap(title, genre))
+    if (id) navigate(mapPath(id))
   }
   const switchSnapshot = async (id: number) => {
     if (snap?.id === id || !work) return
@@ -363,25 +365,25 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
     navigate(mapPath(work.id, id), { replace: true })
     await applySnapshot(s)
   }
-  const newSnapshot = async (name: string) => {
+  const newSnapshot = async (name: string, episode: number | null) => {
     if (!work || !snap) return
-    const s = await track(api.createSnapshot(work.id, name, snap.id))
+    const s = await track(api.createSnapshot(work.id, name, snap.id, episode))
     if (!s) return
     setWork({ ...work, snapshots: [...work.snapshots, s] })
     await switchSnapshot(s.id)
   }
-  const renameSnapshot = async (name: string) => {
+  const renameSnapshot = async (name: string, episode: number | null) => {
     if (!work || !snap) return
-    setSnap({ ...snap, name })
-    setWork({ ...work, snapshots: work.snapshots.map((s) => (s.id === snap.id ? { ...s, name } : s)) })
-    track(api.renameSnapshot(snap.id, name))
+    setSnap({ ...snap, name, episode })
+    setWork({ ...work, snapshots: work.snapshots.map((s) => (s.id === snap.id ? { ...s, name, episode } : s)) })
+    track(api.updateSnapshot(snap.id, name, episode))
   }
 
   const doExport = async () => {
     if (!work || !snap) return
     setExporting(true)
     try {
-      await exportPng({ people, boxes: boxesRef.current, relations, colorAll, workTitle: work.title, snapName: snap.name })
+      await exportPng({ people, boxes: boxesRef.current, relations, colorAll, workTitle: work.title, snap })
     } catch (e) {
       setActionError(`이미지를 만들지 못했어요: ${e instanceof Error ? e.message : e}`)
     } finally {
@@ -402,8 +404,7 @@ export default function App({ workId, snapId }: { workId: number; snapId: number
         works={works}
         onOpenWork={switchWork}
         onNewWork={newWork}
-        snapId={snap?.id ?? null}
-        snapName={snap?.name ?? ''}
+        snap={snap}
         saveText={saveText}
         saveError={saveState === 'error'}
         mode={mode}

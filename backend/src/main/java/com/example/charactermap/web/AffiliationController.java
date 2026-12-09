@@ -7,7 +7,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** 작품 단위 소속 */
+/** 관계도 단위 소속 */
 @RestController
 @RequestMapping("/api")
 public class AffiliationController {
@@ -17,9 +17,9 @@ public class AffiliationController {
         this.affiliations = affiliations;
     }
 
-    @PostMapping("/works/{workId}/affiliations")
-    public AffiliationDto add(@PathVariable Long workId, @Valid @RequestBody Name body) {
-        return affiliations.add(workId, body.name());
+    @PostMapping("/maps/{mapId}/affiliations")
+    public AffiliationDto add(@PathVariable Long mapId, @Valid @RequestBody Name body) {
+        return affiliations.add(mapId, body.name());
     }
 
     @PatchMapping("/affiliations/{id}")

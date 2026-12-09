@@ -5,8 +5,8 @@ import java.util.Map;
 
 /**
  * 한 시점의 관계와 인물 카드.
- * labelColors: 같은 작품의 다른 시점까지 포함해서, 관계 이름마다 마지막으로 고른 색.
+ * labelColors: 같은 관계도의 다른 시점까지 포함해서, 관계 이름마다 마지막으로 고른 색.
  * 새 관계를 만들 때 같은 이름이면 이 색을 먼저 제안한다.
  */
-public record SnapshotDetail(Long id, Long workId, String name, String relationsText,
+public record SnapshotDetail(Long id, Long mapId, String name, Integer episode, String relationsText,
                              List<RelationDto> relations, List<CardDto> cards, Map<String, String> labelColors) {}
