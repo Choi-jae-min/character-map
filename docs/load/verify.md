@@ -404,7 +404,17 @@ select c1_0.snapshot_id,c1_0.id,c1_0.badges,c1_0.description,c1_0.main_override,
 
 ### 고친 PR과 커밋, CI
 
-(아래 "CI 결과"에 PR 번호와 실행을 적어요.)
+PR [#22](https://github.com/Choi-jae-min/character-map/pull/22) (`signup/6-hardening` → develop, 머지하지 않음)
+
+| 커밋 | 바꾼 것 |
+|---|---|
+| `43deced` | 사진 바이트를 카드 엔티티에서 빼기, `CardPhotos`, 카드 응답 `hasPhoto`·`photoUrl`, 사진 `private, no-cache`, 시험 (`PhotoMetaSqlTest`, `PhotoMetaSqlPostgresTest`, `AccessTest`) |
+| `28cc8f9` | 요청 본문 상한 (`BodyLimit`, `ApiExceptionHandler` 413, `Caddyfile`, `BodyLimitTest`, `body-limit.md`) |
+| `82bfeda` | 문서 (정책 "사진과 캐시"·PNG, `host-checklist.md`, 이 절, openapi) |
+
+- `43deced`는 혼자서는 컴파일되지 않아요(`OpService`가 다음 커밋의 `BodyLimit.PHOTO_MAX`를 씀). 브랜치 끝(`82bfeda`)에서는 빌드·시험이 모두 통과해요.
+- 로컬: `cd backend && ./gradlew build` → **96개 통과**, 실패 0, 건너뜀 0 (Testcontainers Postgres 시험 포함. 전에는 85개)
+- CI (`82bfeda`, develop 최신 + 이번 수정 전체): 백엔드 빌드·테스트 통과(1분 17초), 프론트 빌드 통과 — [실행 48243991269](https://github.com/Choi-jae-min/character-map/actions/runs/48243991269)
 
 ### 남은 위험 (후속 2 뒤)
 
