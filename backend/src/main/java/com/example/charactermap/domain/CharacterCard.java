@@ -1,8 +1,6 @@
 package com.example.charactermap.domain;
 
 import jakarta.persistence.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,11 +41,12 @@ public class CharacterCard {
     @Column(name = "affiliation_id")
     private List<Long> affiliationIds = new ArrayList<>();
 
-    /** 사용자가 올린 썸네일 (화면에서 줄여서 올린 JPEG). */
-    // H2에선 큰 varbinary, Postgres에선 bytea로 만들어진다.
-    @JdbcTypeCode(SqlTypes.LONG32VARBINARY)
-    @Basic(fetch = FetchType.LAZY)
-    private byte[] photo;
+    /*
+     * 사진 바이트(photo 칸, Postgres bytea)는 엔티티에 두지 않는다.
+     * Hibernate 바이트코드 보강이 없어 @Basic(LAZY)가 듣지 않으므로, 엔티티에 두면 카드를 읽을 때마다
+     * (시점 상세·홈·작품 목록·연산 적용…) 사진까지 DB에서 꺼낸다. 바이트는 CardPhotos(JDBC)로만 읽고 쓴다.
+     * 여기에는 메타데이터만: photoType이 있으면 사진이 있다.
+     */
     private String photoType;
     private Integer photoVersion;
 
@@ -65,7 +64,6 @@ public class CharacterCard {
         badges = o.badges;
         mainOverride = o.mainOverride;
         affiliationIds = new ArrayList<>(o.affiliationIds);
-        photo = o.photo;
         photoType = o.photoType;
         photoVersion = o.photoVersion;
     }
@@ -86,11 +84,12 @@ public class CharacterCard {
     public void setMainOverride(Boolean mainOverride) { this.mainOverride = mainOverride; }
     public List<Long> getAffiliationIds() { return affiliationIds; }
     public void setAffiliationIds(List<Long> ids) { affiliationIds.clear(); affiliationIds.addAll(ids); }
-    public byte[] getPhoto() { return photo; }
+    public boolean hasPhoto() { return photoType != null; }
     public String getPhotoType() { return photoType; }
-    public Integer getPhotoVersion() { return photo == null ? null : photoVersion; }
-    public void setPhoto(byte[] photo, String type) {
-        this.photo = photo;
+    /** 사진이 없으면 null. 번호는 지워도 계속 올라가서 ETag가 겹치지 않는다. */
+    public Integer getPhotoVersion() { return photoType == null ? null : photoVersion; }
+    /** 사진 메타데이터만 바꾼다. 바이트는 CardPhotos.write로 같은 트랜잭션에서 쓴다. type이 null이면 지운 것. */
+    public void setPhotoMeta(String type) {
         this.photoType = type;
         this.photoVersion = (photoVersion == null ? 0 : photoVersion) + 1;
     }

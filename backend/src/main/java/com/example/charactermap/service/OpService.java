@@ -11,6 +11,7 @@ import com.example.charactermap.domain.RelationLine;
 import com.example.charactermap.domain.Snapshot;
 import com.example.charactermap.live.Hub;
 import com.example.charactermap.repository.AccountRepository;
+import com.example.charactermap.repository.CardPhotos;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.OpRepository;
 import com.example.charactermap.web.dto.AffiliationDto;
@@ -54,7 +55,7 @@ public class OpService {
     private static final Pattern KIND = Pattern.compile("one|both|none");
     private static final Pattern STATUS = Pattern.compile("open|secret|ended");
     private static final Pattern COLOR = Pattern.compile("[a-z]+|#[0-9a-fA-F]{6}");
-    private static final int MAX_PHOTO_BYTES = 2_000_000;
+    private static final int MAX_PHOTO_BYTES = com.example.charactermap.web.BodyLimit.PHOTO_MAX;
 
     private final MapRepository maps;
     private final OpRepository ops;
@@ -63,9 +64,11 @@ public class OpService {
     private final EntityManager em;
     private final JsonMapper json;
     private final Hub hub;
+    private final CardPhotos photos;
 
     public OpService(MapRepository maps, OpRepository ops, AccountRepository accounts, AccessGuard guard, EntityManager em,
-                     JsonMapper json, Hub hub) {
+                     JsonMapper json, Hub hub, CardPhotos photos) {
+        this.photos = photos;
         this.maps = maps;
         this.ops = ops;
         this.accounts = accounts;
@@ -97,7 +100,7 @@ public class OpService {
     public int photo(Long snapshotId, String name, byte[] bytes, String type, Long userId, String username) {
         if (bytes != null) {
             if (bytes.length == 0) throw new BadRequestException("이미지가 비어 있어요.");
-            if (bytes.length > MAX_PHOTO_BYTES) throw new BadRequestException("이미지가 너무 커요 (2MB까지).");
+            if (bytes.length > MAX_PHOTO_BYTES) throw new ApiError(HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", "이미지가 너무 커요 (2MB까지).");
             if (type == null || !type.startsWith("image/")) throw new BadRequestException("이미지 파일만 올릴 수 있어요.");
         }
         long mapId = guard.mapOfSnapshot(snapshotId);
@@ -106,9 +109,10 @@ public class OpService {
         Snapshot s = snapshot(snapshotId, m);
         CharacterCard c = bytes == null ? s.findCard(name).orElse(null) : s.card(name);
         if (c == null) return 0;
-        c.setPhoto(bytes, bytes == null ? null : type);
+        c.setPhotoMeta(bytes == null ? null : type);
         s.touch();
         em.flush();
+        photos.write(c.getId(), bytes);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", c.getId());
         data.put("name", c.getName());
@@ -312,6 +316,7 @@ public class OpService {
         s.setEpisode(episode(op.episode()));
         s.touch();
         em.flush();
+        if (op.copyFrom() != null) photos.copy(op.copyFrom(), s.getId());
         return new Result(s.getId(), "snapshot:" + s.getId(), SnapshotSummary.of(s));
     }
 
