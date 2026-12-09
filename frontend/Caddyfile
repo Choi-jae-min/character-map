@@ -10,8 +10,10 @@
 
 	# vite가 만든 파일 이름에 해시가 붙어 있어서 오래 캐시해도 된다.
 	header /assets/* Cache-Control "public, max-age=31536000, immutable"
-	@notAssets not path /assets/*
-	header @notAssets Cache-Control "no-cache"
+	# 홈 인물 그림도 파일 이름에 -v1 같은 버전이 붙어 있다. 그림을 바꾸면 버전을 올린다.
+	header /hero/characters/* Cache-Control "public, max-age=31536000, immutable"
+	@notImmutable not path /assets/* /hero/characters/*
+	header @notImmutable Cache-Control "no-cache"
 
 	try_files {path} /index.html
 	file_server
