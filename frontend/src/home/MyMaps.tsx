@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { colorOf, SWATCHES, type Mode } from '../palette'
 import { Link, mapPath } from '../router'
+import { snapLabel } from '../api'
 import type { HomeData, MyMap } from '../types'
 
-const VIS: Record<MyMap['visibility'], string> = { private: '비공개', link: '링크 공개', public: '전체 공개' }
+const VIS: Record<MyMap['visibility'], string> = { private: '비공개', public: '전체 공개' }
 
 /** "오늘 15:02" · "어제" · "12월 2일" */
 export function whenText(iso: string, now = new Date()) {
@@ -54,12 +55,12 @@ export function MyMaps({ data, mode, onNew }: { data: HomeData | null; mode: Mod
       {data && (
         <div className="map-row" ref={row} onScroll={onScroll}>
           {data.maps.map((m, i) => (
-            <Link key={m.workId} to={mapPath(m.workId, m.snapshotId)} className="map-card">
+            <Link key={m.mapId} to={mapPath(m.mapId, m.snapshotId)} className="map-card">
               <MapThumb mode={mode} color={colorOf(SWATCHES[i % SWATCHES.length].id, mode)} dashed={i % 2 === 1} />
               <div className="map-card-body">
                 <div className="map-title">{m.title}</div>
                 <div className="map-tags">
-                  <span className="pill">{m.snapshotName} 기준</span>
+                  <span className="pill">{snapLabel({ name: m.snapshotName, episode: m.episode })}</span>
                   <span className="badge">{VIS[m.visibility] ?? VIS.private}</span>
                 </div>
                 <div className="mute small">

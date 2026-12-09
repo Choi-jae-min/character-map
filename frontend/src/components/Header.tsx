@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Mode } from '../palette'
-import type { WorkDetail, WorkSummary } from '../types'
+import type { MapDetail, SnapshotInfo, WorkSummary } from '../types'
+import { snapLabel } from '../api'
 import { genreOptions } from '../genres'
 import { Link } from '../router'
 import { ChevronIcon, DownloadIcon, MoonIcon, SunIcon } from './icons'
 
 interface Props {
-  work: WorkDetail | null
+  work: MapDetail | null
   works: WorkSummary[]
-  onOpenWork: (id: number) => void
+  onOpenWork: (w: WorkSummary) => void
   onNewWork: (title: string, genre: string) => void
   onChangeGenre: (genre: string) => void
-  snapId: number | null
-  snapName: string
+  snap: SnapshotInfo | null
   saveText: string
   saveError: boolean
   mode: Mode
   onToggleTheme: () => void
   onRenameWork: (t: string) => void
   onSwitch: (id: number) => void
-  onNewSnapshot: (name: string) => void
-  onRenameSnapshot: (name: string) => void
+  onNewSnapshot: (name: string, episode: number | null) => void
+  onRenameSnapshot: (name: string, episode: number | null) => void
   onExport: () => void
   exporting: boolean
 }
@@ -46,7 +46,7 @@ export function Header(p: Props) {
           <WorkPicker {...p} work={p.work} />
         </div>
       )}
-      {p.work && p.snapId !== null && <SnapshotPicker {...p} work={p.work} snapId={p.snapId} />}
+      {p.work && p.snap && <SnapshotPicker {...p} work={p.work} snap={p.snap} />}
       <span className={`save${p.saveError ? ' error' : ''}`} role="status">
         {p.saveText}
       </span>
@@ -88,7 +88,7 @@ function useMenu() {
 }
 
 /** 작품 바꾸기·새 작품 만들기. 시점 메뉴와 같은 모양으로 작품 이름 옆에 붙는다. */
-function WorkPicker(p: Props & { work: WorkDetail }) {
+function WorkPicker(p: Props & { work: MapDetail }) {
   const { open, setOpen, box } = useMenu()
   const [title, setTitle] = useState('')
   const [genre, setGenre] = useState('')
@@ -119,7 +119,7 @@ function WorkPicker(p: Props & { work: WorkDetail }) {
           <ul>
             {p.works.map((w) => (
               <li key={w.id}>
-                <button type="button" aria-current={w.id === p.work.id} onClick={() => (p.onOpenWork(w.id), setOpen(false))}>
+                <button type="button" aria-current={w.id === p.work.workId} onClick={() => (p.onOpenWork(w), setOpen(false))}>
                   {w.title}
                 </button>
               </li>
@@ -161,38 +161,62 @@ function WorkPicker(p: Props & { work: WorkDetail }) {
   )
 }
 
-function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
+/** 회차 칸 글자 → 숫자. 비었거나 숫자가 아니면 null. */
+const toEpisode = (v: string) => (/^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : null)
+
+function SnapshotPicker(p: Props & { work: MapDetail; snap: SnapshotInfo }) {
   const { open, setOpen, box } = useMenu()
   const [newName, setNewName] = useState('')
+  const [newEp, setNewEp] = useState('')
+  const [name, setName] = useState(p.snap.name)
+  const [ep, setEp] = useState(p.snap.episode?.toString() ?? '')
+  useEffect(() => {
+    setName(p.snap.name)
+    setEp(p.snap.episode?.toString() ?? '')
+  }, [p.snap])
   const create = (e: FormEvent) => {
     e.preventDefault()
     if (!newName.trim()) return
-    p.onNewSnapshot(newName.trim())
+    p.onNewSnapshot(newName.trim(), toEpisode(newEp))
     setNewName('')
+    setNewEp('')
     setOpen(false)
+  }
+  const saveCurrent = () => {
+    const n = name.trim()
+    const e = toEpisode(ep)
+    if (!n || (n === p.snap.name && e === p.snap.episode)) return
+    p.onRenameSnapshot(n, e)
   }
   return (
     <div className="snap" ref={box}>
       <button type="button" className="pill" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        {p.snapName} 기준 <ChevronIcon />
+        {snapLabel(p.snap)} <ChevronIcon />
       </button>
       {open && (
         <div className="snap-menu">
           <ul>
             {p.work.snapshots.map((s) => (
               <li key={s.id}>
-                <button type="button" aria-current={s.id === p.snapId} onClick={() => (p.onSwitch(s.id), setOpen(false))}>
+                <button type="button" aria-current={s.id === p.snap.id} onClick={() => (p.onSwitch(s.id), setOpen(false))}>
                   {s.name}
+                  {s.episode != null && <span className="mute small"> · {s.episode}화까지</span>}
                 </button>
               </li>
             ))}
           </ul>
           <label className="field">
             <span className="mute small">지금 시점 이름</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} onBlur={saveCurrent} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          </label>
+          <label className="field">
+            <span className="mute small">몇 화까지 (선택)</span>
             <input
-              key={p.snapId}
-              defaultValue={p.snapName}
-              onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== p.snapName && p.onRenameSnapshot(e.target.value.trim())}
+              inputMode="numeric"
+              placeholder="예: 120"
+              value={ep}
+              onChange={(e) => setEp(e.target.value.replace(/\D/g, ''))}
+              onBlur={saveCurrent}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             />
           </label>
@@ -200,6 +224,10 @@ function SnapshotPicker(p: Props & { work: WorkDetail; snapId: number }) {
             <label>
               <span className="mute small">새 시점 (지금 시점의 관계·위치·색을 복사해요)</span>
               <input placeholder="예: 100화 기준" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </label>
+            <label>
+              <span className="mute small">몇 화까지 (선택)</span>
+              <input inputMode="numeric" placeholder="예: 100" value={newEp} onChange={(e) => setNewEp(e.target.value.replace(/\D/g, ''))} />
             </label>
             <button type="submit" className="primary" disabled={!newName.trim()}>
               새 시점 만들기

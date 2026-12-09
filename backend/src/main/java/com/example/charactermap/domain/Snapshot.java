@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 작품의 한 시점 (예: "시즌 1 끝", "100화 기준").
+ * 관계도의 한 시점 (예: "시즌 1 끝", "100화 기준").
  * 관계는 한 줄씩(RelationLine), 인물 카드는 CharacterCard로 저장한다.
  * relationsText는 예전 저장 방식이라, 화면이 처음 열 때 한 줄씩으로 옮기고 비운다.
  */
@@ -18,10 +18,13 @@ public class Snapshot {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    private Work work;
+    private RelMap map;
 
     @Column(nullable = false)
     private String name;
+
+    /** 몇 화까지의 내용인지 (선택, 숫자). 작품 페이지 회차 순 정렬과 스포일러 확인 창에 쓴다 (정책 8장). */
+    private Integer episode;
 
     private int sortOrder;
 
@@ -41,8 +44,8 @@ public class Snapshot {
 
     protected Snapshot() {}
 
-    Snapshot(Work work, String name, int sortOrder, String relationsText) {
-        this.work = work;
+    Snapshot(RelMap map, String name, int sortOrder, String relationsText) {
+        this.map = map;
         this.name = name;
         this.sortOrder = sortOrder;
         this.relationsText = relationsText == null ? "" : relationsText;
@@ -75,8 +78,11 @@ public class Snapshot {
 
     public void clearRelations() { relations.clear(); }
 
-    /** 관계·카드·이름을 고칠 때 부른다. */
-    public void touch() { updatedAt = LocalDateTime.now(); }
+    /** 관계·카드·이름을 고칠 때 부른다. 관계도의 고친 때도 함께 바꾼다. */
+    public void touch() {
+        updatedAt = LocalDateTime.now();
+        map.touch();
+    }
 
     /** 관계도에 나오는 인물 수 (카드가 있거나 관계에 나온 이름). */
     public int peopleCount() {
@@ -87,9 +93,11 @@ public class Snapshot {
     }
 
     public Long getId() { return id; }
-    public Work getWork() { return work; }
+    public RelMap getMap() { return map; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public Integer getEpisode() { return episode; }
+    public void setEpisode(Integer episode) { this.episode = episode; }
     public int getSortOrder() { return sortOrder; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public String getRelationsText() { return relationsText; }

@@ -29,46 +29,70 @@ export interface Affiliation {
   name: string
 }
 
+/** 시점 이름과 몇 화까지 (없으면 null). */
+export interface SnapshotInfo {
+  id: number
+  name: string
+  episode: number | null
+}
+
 export interface SnapshotDetail {
   id: number
-  workId: number
+  mapId: number
   name: string
+  episode: number | null
   relationsText: string
   relations: Relation[]
   cards: Card[]
   labelColors: Record<string, string>
 }
 
-export interface WorkDetail {
+export type Visibility = 'private' | 'public'
+
+/** 관계도 하나: 가리키는 작품, 작성자, 공개 범위, 시점·소속 목록. */
+export interface MapDetail {
+  id: number
+  workId: number
+  title: string
+  genre: string | null
+  owner: string
+  visibility: Visibility
+  version: number
+  snapshots: SnapshotInfo[]
+  affiliations: Affiliation[]
+}
+
+export interface WorkInfo {
   id: number
   title: string
   genre: string | null
-  snapshots: { id: number; name: string }[]
-  affiliations: Affiliation[]
 }
 
 export type Point = { x: number; y: number }
 
-/** 작품 목록·검색 한 줄. mapCount는 공유가 생기기 전까지 늘 1. */
+/** 작품 목록·검색 한 줄. mapId·latestSnapshot은 가장 최근에 고친 관계도 (없으면 null). */
 export interface WorkSummary {
   id: number
   title: string
   genre: string | null
   mapCount: number
   latestSnapshot: string | null
+  mapId: number | null
 }
 
-/** 홈 "내 관계도" 카드 하나: 작품과 그 작품에서 최근에 고친 시점. */
+/** 홈 "내 관계도" 카드 하나: 관계도와 그 관계도에서 최근에 고친 시점. */
 export interface MyMap {
+  mapId: number
   workId: number
   title: string
   genre: string | null
   snapshotId: number
   snapshotName: string
+  episode: number | null
   people: number
   relations: number
   updatedAt: string
-  visibility: 'private' | 'link' | 'public'
+  visibility: Visibility
 }
 
 export interface HomeData {

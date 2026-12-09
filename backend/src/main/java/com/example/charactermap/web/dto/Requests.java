@@ -1,6 +1,8 @@
 package com.example.charactermap.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -19,8 +21,14 @@ public final class Requests {
 
     public record Name(@NotBlank String name) {}
 
-    /** copyFrom이 있으면 그 시점을 복사해서 만든다. */
-    public record CreateSnapshot(@NotBlank String name, Long copyFrom) {}
+    /** 새 관계도. 작품을 먼저 고르거나 만든 뒤 그 작품 id로 만든다. */
+    public record CreateMap(@NotNull Long workId) {}
+
+    /** copyFrom이 있으면 그 시점을 복사해서 만든다. episode는 몇 화까지 (선택). */
+    public record CreateSnapshot(@NotBlank String name, Long copyFrom, @PositiveOrZero Integer episode) {}
+
+    /** 시점 고치기. 보낸 칸만 바꾼다. clearEpisode가 true면 회차를 비운다. */
+    public record UpdateSnapshot(@Size(min = 1) String name, @PositiveOrZero Integer episode, boolean clearEpisode) {}
 
     public record RelationsText(String relationsText) {}
 

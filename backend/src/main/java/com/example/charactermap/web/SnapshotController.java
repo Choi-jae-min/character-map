@@ -4,7 +4,7 @@ import com.example.charactermap.service.RelationService;
 import com.example.charactermap.service.SnapshotService;
 import com.example.charactermap.web.dto.RelationDto;
 import com.example.charactermap.web.dto.Requests.CreateSnapshot;
-import com.example.charactermap.web.dto.Requests.Name;
+import com.example.charactermap.web.dto.Requests.UpdateSnapshot;
 import com.example.charactermap.web.dto.Requests.RelationsText;
 import com.example.charactermap.web.dto.SnapshotDetail;
 import com.example.charactermap.web.dto.SnapshotSummary;
@@ -26,10 +26,10 @@ public class SnapshotController {
         this.relations = relations;
     }
 
-    @PostMapping("/works/{workId}/snapshots")
+    @PostMapping("/maps/{mapId}/snapshots")
     @ResponseStatus(HttpStatus.CREATED)
-    public SnapshotSummary create(@PathVariable Long workId, @Valid @RequestBody CreateSnapshot body) {
-        return snapshots.create(workId, body.name(), body.copyFrom());
+    public SnapshotSummary create(@PathVariable Long mapId, @Valid @RequestBody CreateSnapshot body) {
+        return snapshots.create(mapId, body.name(), body.copyFrom(), body.episode());
     }
 
     @GetMapping("/snapshots/{id}")
@@ -38,8 +38,8 @@ public class SnapshotController {
     }
 
     @PatchMapping("/snapshots/{id}")
-    public SnapshotSummary rename(@PathVariable Long id, @Valid @RequestBody Name body) {
-        return snapshots.rename(id, body.name());
+    public SnapshotSummary update(@PathVariable Long id, @Valid @RequestBody UpdateSnapshot body) {
+        return snapshots.update(id, body.name(), body.episode(), body.clearEpisode());
     }
 
     /** 예전 저장 방식(관계 글). 화면이 한 줄씩 저장으로 옮긴 뒤 비울 때 쓴다. */

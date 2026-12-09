@@ -1,20 +1,24 @@
 package com.example.charactermap.config;
 
+import com.example.charactermap.domain.Account;
+import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.WorkRepository;
 import com.example.charactermap.service.AffiliationService;
 import com.example.charactermap.service.CardService;
+import com.example.charactermap.service.MapService;
 import com.example.charactermap.service.RelationService;
 import com.example.charactermap.service.WorkService;
+import com.example.charactermap.web.dto.MapDetail;
 import com.example.charactermap.web.dto.RelationDto;
 import com.example.charactermap.web.dto.Requests.UpdateCard;
-import com.example.charactermap.web.dto.WorkDetail;
+import com.example.charactermap.web.dto.WorkInfo;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.*;
 
-/** DB가 비어 있을 때만 예시 작품 하나를 넣는다. 직접 지어낸 예시. */
+/** DB가 비어 있을 때만 예시 작품과 관계도 하나를 넣는다. 직접 지어낸 예시. 작성자는 운영자 계정이고 비공개다 (정책 10장). */
 @Configuration
 public class SampleData {
     // 인물 A, 방향, 인물 B, 관계, 색, 주요 관계, 상태
@@ -46,12 +50,15 @@ public class SampleData {
     };
 
     @Bean
-    ApplicationRunner seed(WorkRepository works, WorkService workService, RelationService relationService,
-                          CardService cardService, AffiliationService affiliationService) {
+    ApplicationRunner seed(WorkRepository works, AccountRepository accounts, WorkService workService, MapService mapService,
+                          RelationService relationService, CardService cardService, AffiliationService affiliationService) {
         return args -> {
             if (works.count() > 0) return;
-            WorkDetail w = workService.create("검은 탑의 서기관 (예시)", "판타지", "1부 끝");
-            Long snap = w.snapshots().get(0).id();
+            Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElse(null);
+            if (admin == null) return;
+            WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지");
+            MapDetail m = mapService.create(w.id(), admin, "1부 끝");
+            Long snap = m.snapshots().get(0).id();
             List<RelationDto> rels = new ArrayList<>();
             for (String[] r : RELATIONS) {
                 rels.add(new RelationDto(r[0], r[2], r[1], r[3], r[4], r[5].equals("star"), r[6]));
@@ -61,7 +68,7 @@ public class SampleData {
             for (String[] c : CARDS) {
                 List<Long> ids = new ArrayList<>();
                 for (String a : c[1].split(",")) {
-                    ids.add(affIds.computeIfAbsent(a, n -> affiliationService.add(w.id(), n).id()));
+                    ids.add(affIds.computeIfAbsent(a, n -> affiliationService.add(m.id(), n).id()));
                 }
                 cardService.update(snap, new UpdateCard(c[0], c[3], c[2], null, ids));
             }

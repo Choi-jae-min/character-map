@@ -38,9 +38,9 @@ public class CardService {
         c.setBadges(body.badges());
         c.setMainOverride(body.main());
         if (body.affiliations() != null) {
-            // 이 작품의 소속만 붙인다
+            // 이 관계도의 소속만 붙인다
             Set<Long> valid = new HashSet<>();
-            for (Affiliation a : s.getWork().getAffiliations()) valid.add(a.getId());
+            for (Affiliation a : s.getMap().getAffiliations()) valid.add(a.getId());
             c.setAffiliationIds(body.affiliations().stream().filter(valid::contains).distinct().toList());
         }
         return CardDto.of(c);

@@ -49,12 +49,21 @@ cd backend
 SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap \
   DB_USERNAME=charactermap DB_PASSWORD=charactermap ./gradlew bootRun
 ```
-표는 처음 켤 때 자동으로 만들어져요. 사진은 Postgres에선 `bytea` 칸에 들어가요.
+표는 처음 켤 때 Flyway가 만들어요. 사진은 Postgres에선 `bytea` 칸에 들어가요.
+
+### 표 바꾸기 (Flyway)
+
+- 표는 **Flyway 이전 파일**로만 만들고 바꿔요. Hibernate는 `ddl-auto=validate`로 엔티티와 표가 맞는지 확인만 해요 (모든 프로필).
+- 파일은 DB 종류별로 따로 둬요: `backend/src/main/resources/db/migration/postgresql/`, `.../h2/`. 새 파일은 두 곳에 같은 번호로 함께 만들어요.
+  - `V1__base.sql`: Flyway 전 `ddl-auto=update`가 만들던 표 그대로 (develop `4d78708` 기준)
+  - `V2__map.sql`: 작품과 관계도 분리(`map`), 시점·소속을 관계도로 옮기기, 시점 회차(`episode`), 운영자 계정
+- Flyway 전에 만든 DB(dev 서버, 내 컴퓨터 `backend/data/`)는 처음 켤 때 **V1로 baseline**을 잡고 V2부터 돌려요 (`baseline-on-migrate`, `baseline-version=1`). 빈 DB는 V1부터 돌려요.
+- 이전 시험: `./gradlew test --tests '*Migration*'` (H2는 늘, Postgres는 Docker가 있으면 Testcontainers로).
 
 ## 화면
 
 - **홈** (`/`): 작품 검색(있는 작품을 먼저 고르고 없을 때만 새로 만들기), 내 관계도 목록(최근에 고친 순, 인물·관계·작품 수), 작품 둘러보기(장르별). 자세한 구성은 [디자인 규칙 14장](docs/DESIGN.md).
-- **관계도** (`/maps/{작품 id}`, `?s={시점 id}`로 시점 고르기): 아래 "쓰는 법"의 편집 화면이에요. 머리줄의 앱 이름을 누르면 홈으로 가요.
+- **관계도** (`/maps/{관계도 id}`, `?s={시점 id}`로 시점 고르기. 예전 작품 id 주소는 같은 번호의 관계도로 그대로 열려요): 아래 "쓰는 법"의 편집 화면이에요. 머리줄의 앱 이름을 누르면 홈으로 가요.
 - **이용약관** (`/terms`), **개인정보처리방침** (`/privacy`): `docs/legal/`의 초안을 그대로 보여 줘요.
 
 ## 쓰는 법
@@ -85,12 +94,13 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
 
 ```
 backend/src/main/java/com/example/charactermap
-├── domain/       엔티티: Work(작품, 소속 목록) → Snapshot(시점)
+├── domain/       엔티티: Work(공용 작품 정보) ← RelMap(관계도, 표 이름 map: 작성자·공개 범위·소속 목록) → Snapshot(시점, 회차)
 │                 → RelationLine(관계 한 줄: 색·별표·상태), CharacterCard(인물 카드), Affiliation(소속)
-├── repository/   WorkRepository, SnapshotRepository, AffiliationRepository (getOrThrow: 없으면 404)
-├── service/      WorkService(작품·찾기·장르), HomeService(홈 내 관계도·숫자), SnapshotService(시점·복사), RelationService(관계 목록),
+│                 Account(계정)
+├── repository/   WorkRepository, MapRepository, SnapshotRepository, AffiliationRepository, AccountRepository (getOrThrow: 없으면 404)
+├── service/      WorkService(작품·찾기·장르), MapService(관계도), HomeService(홈 내 관계도·숫자), SnapshotService(시점·복사·회차), RelationService(관계 목록),
 │                 CardService(인물 카드·위치·사진), AffiliationService(소속)
-├── web/          HomeController, WorkController, SnapshotController, CardController, AffiliationController,
+├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, AffiliationController,
 │   │             ApiExceptionHandler (오류를 {detail} 응답으로)
 │   └── dto/      응답 모양(WorkDetail, SnapshotDetail, CardDto, RelationDto …)과 요청 모양(Requests)
 ├── common/       NotFoundException, BadRequestException
@@ -120,15 +130,17 @@ frontend/src
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | GET | /api/home | 홈 내 관계도 목록(최근에 고친 순)과 숫자(인물·관계·작품) |
-| GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·관계도 수·최근 시점 포함) / 만들기 `{title, genre?}` |
-| GET / PATCH | /api/works/{id} | 작품(시점·소속 목록) / 고치기 `{title?, genre?}` (genre `""`는 장르 지우기) |
-| POST | /api/works/{id}/snapshots | 새 시점 `{name, copyFrom}` (copyFrom 시점을 복사) |
-| GET / PATCH | /api/snapshots/{id} | 시점의 관계·인물 카드 / 이름 바꾸기 |
+| GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·관계도 수·최근 시점·그 관계도 id) / 만들기 `{title, genre?}` |
+| GET / PATCH | /api/works/{id} | 공용 작품 정보 / 고치기 `{title?, genre?}` (genre `""`는 장르 지우기) |
+| POST | /api/maps | 새 관계도 `{workId}` (빈 시점 "처음"과 함께) |
+| GET | /api/maps/{id} | 관계도(작품 정보, 작성자, 공개 범위, 시점·소속 목록) |
+| POST | /api/maps/{id}/snapshots | 새 시점 `{name, copyFrom, episode?}` (copyFrom 시점을 복사) |
+| GET / PATCH | /api/snapshots/{id} | 시점의 관계·인물 카드 / 이름·회차 바꾸기 `{name?, episode?, clearEpisode?}` |
 | PUT | /api/snapshots/{id}/relations | 관계 목록 통째로 저장 |
 | PUT / DELETE | /api/snapshots/{id}/cards | 인물 카드 저장 / 지우기 `?name=` |
 | PUT / DELETE | /api/snapshots/{id}/positions | 카드 위치 저장 / 초기화 |
 | GET / PUT / DELETE | /api/snapshots/{id}/photo?name= | 카드 사진 |
-| POST | /api/works/{id}/affiliations | 소속 만들기 (같은 이름이 있으면 그걸 돌려줌) |
+| POST | /api/maps/{id}/affiliations | 소속 만들기 (같은 이름이 있으면 그걸 돌려줌) |
 | PATCH / DELETE | /api/affiliations/{id} | 소속 이름 바꾸기 / 지우기 (모든 시점에 반영) |
 
 ## 진행 단계

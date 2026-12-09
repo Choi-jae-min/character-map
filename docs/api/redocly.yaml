@@ -1,0 +1,9 @@
+# OpenAPI 검사: npx @redocly/cli@1.34.5 lint docs/api/openapi.yaml --config docs/api/redocly.yaml
+extends:
+  - recommended
+rules:
+  info-license: off
+  operation-operationId: off
+  operation-4xx-response: off
+  tag-description: off
+  no-server-example.com: off

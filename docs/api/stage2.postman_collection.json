@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "character-map 2단계 (관계도 분리)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "작품 만들기",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/works",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"포스트맨 작품\", \"genre\": \"판타지\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('workId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계도 만들기",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/maps",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"workId\": \"{{workId}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "const m = pm.response.json();",
+              "pm.test('비공개로 시작', () => pm.expect(m.visibility).to.eql('private'));",
+              "pm.test('첫 시점 처음', () => pm.expect(m.snapshots[0].name).to.eql('처음'));",
+              "pm.collectionVariables.set('mapId', m.id); pm.collectionVariables.set('snapId', m.snapshots[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "새 시점 (회차 120)",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/maps/{{mapId}}/snapshots",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"2부\", \"copyFrom\": \"{{snapId}}\", \"episode\": 120}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.test('회차', () => pm.expect(pm.response.json().episode).to.eql(120));",
+              "pm.collectionVariables.set('snap2', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "회차 비우기",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base}}/api/snapshots/{{snap2}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clearEpisode\": true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('회차 없음, 이름 그대로', () => { const s = pm.response.json(); pm.expect(s.episode).to.eql(null); pm.expect(s.name).to.eql('2부'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계도 조회",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/maps/{{mapId}}",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.json();",
+              "pm.test('시점 2개', () => pm.expect(m.snapshots.length).to.eql(2));",
+              "pm.test('작품 id', () => pm.expect(m.workId).to.eql(pm.collectionVariables.get('workId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "작품 찾기에 관계도 id",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/works?q=%ED%8F%AC%EC%8A%A4%ED%8A%B8%EB%A7%A8",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('mapId', () => pm.expect(pm.response.json()[0].mapId).to.eql(pm.collectionVariables.get('mapId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "예전 주소 번호(1)의 관계도",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/maps/1",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('map.id = work.id', () => pm.expect(pm.response.json().workId).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "없는 관계도는 404",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/maps/999999",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('한국어 안내', () => pm.expect(pm.response.json().detail).to.include('관계도가 없어요'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

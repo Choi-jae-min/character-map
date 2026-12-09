@@ -34,9 +34,9 @@ export function BrowseWorks({ works, error }: { works: WorkSummary[] | null; err
         </div>
       )}
       <ul className="work-rows">
-        {shown.map((w) => (
+        {shown.filter((w) => w.mapId).map((w) => (
           <li key={w.id}>
-            <Link to={mapPath(w.id)}>
+            <Link to={mapPath(w.mapId!)}>
               <b className="map-title">{w.title}</b>
               <span className="badge">{w.genre ?? ETC}</span>
               {w.latestSnapshot && <span className="pill push">최근 {w.latestSnapshot}</span>}

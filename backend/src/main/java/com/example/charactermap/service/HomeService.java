@@ -1,8 +1,8 @@
 package com.example.charactermap.service;
 
+import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.domain.Snapshot;
-import com.example.charactermap.domain.Work;
-import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.web.dto.HomeDto;
 import com.example.charactermap.web.dto.HomeDto.MyMap;
 import com.example.charactermap.web.dto.HomeDto.Stats;
@@ -12,47 +12,61 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** 홈 화면 "내 관계도" 목록과 숫자 (정책 11장). */
 @Service
 @Transactional(readOnly = true)
 public class HomeService {
-    private final WorkRepository works;
+    private final MapRepository maps;
 
-    public HomeService(WorkRepository works) {
-        this.works = works;
+    public HomeService(MapRepository maps) {
+        this.maps = maps;
     }
 
     public HomeDto home() {
-        List<MyMap> maps = new ArrayList<>();
-        int people = 0, relations = 0;
-        for (Work w : works.findAllByOrderByCreatedAtAsc()) {
-            Snapshot s = recent(w);
-            if (s == null) continue;
-            int p = s.peopleCount();
-            int r = s.getRelations().size();
-            people += p;
-            relations += r;
-            maps.add(new MyMap(w.getId(), w.getTitle(), w.getGenre(), s.getId(), s.getName(), p, r,
-                    editedAt(w, s), "private"));
-        }
-        maps.sort(Comparator.comparing(MyMap::updatedAt).reversed());
-        return new HomeDto(new Stats(people, relations, maps.size()), maps);
+        return summarize(maps.findAllByOrderByUpdatedAtDesc());
     }
 
-    /** 작품에서 가장 최근에 고친 시점. 고친 때가 같거나 없으면 나중 시점. */
-    private static Snapshot recent(Work w) {
+    static HomeDto summarize(List<RelMap> list) {
+        List<MyMap> out = new ArrayList<>();
+        Set<Long> works = new HashSet<>();
+        int people = 0, relations = 0;
+        for (RelMap m : list) {
+            MyMap c = card(m);
+            if (c == null) continue;
+            people += c.people();
+            relations += c.relations();
+            works.add(m.getWork().getId());
+            out.add(c);
+        }
+        out.sort(Comparator.comparing(MyMap::updatedAt).reversed());
+        return new HomeDto(new Stats(people, relations, works.size()), out);
+    }
+
+    /** 관계도 카드 하나: 그 관계도에서 가장 최근에 고친 시점으로. */
+    static MyMap card(RelMap m) {
+        Snapshot s = recent(m);
+        if (s == null) return null;
+        return new MyMap(m.getId(), m.getWork().getId(), m.getWork().getTitle(), m.getWork().getGenre(),
+                s.getId(), s.getName(), s.getEpisode(), s.peopleCount(), s.getRelations().size(),
+                editedAt(m, s), m.getVisibility().name().toLowerCase());
+    }
+
+    /** 관계도에서 가장 최근에 고친 시점. 고친 때가 같거나 없으면 나중 시점. */
+    private static Snapshot recent(RelMap m) {
         Snapshot best = null;
-        for (Snapshot s : w.getSnapshots()) {
-            if (best == null || !editedAt(w, s).isBefore(editedAt(w, best))) best = s;
+        for (Snapshot s : m.getSnapshots()) {
+            if (best == null || !editedAt(m, s).isBefore(editedAt(m, best))) best = s;
         }
         return best;
     }
 
-    // 고친 때가 비어 있는 예전 행은 작품을 만든 때로 본다
-    private static LocalDateTime editedAt(Work w, Snapshot s) {
+    // 고친 때가 비어 있는 예전 행은 관계도를 만든 때로 본다
+    private static LocalDateTime editedAt(RelMap m, Snapshot s) {
         if (s.getUpdatedAt() != null) return s.getUpdatedAt();
-        return w.getCreatedAt() != null ? w.getCreatedAt() : LocalDateTime.MIN;
+        return m.getCreatedAt() != null ? m.getCreatedAt() : LocalDateTime.MIN;
     }
 }

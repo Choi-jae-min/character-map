@@ -75,6 +75,18 @@ Settings → Environments 에 `dev`, `prod`를 만들고, `prod`에는 "Required
 GitHub 내 프로필 → Packages → `character-map-backend` → Package settings → Change visibility → **Public**.
 그다음 Actions에서 "백엔드 배포"를 다시 실행하면 돼요. (저장소가 공개라 이미지도 공개해도 괜찮아요. 비밀번호는 이미지에 없어요)
 
+## DB 표 바꾸기 (Flyway)
+
+- 백엔드가 켜질 때 Flyway가 `db/migration/postgresql/`의 새 이전 파일을 돌려요. Hibernate는 `validate`로 확인만 해요.
+- Flyway 전에 만든 dev DB는 처음 켤 때 V1(그때 표 그대로)로 baseline을 잡고 V2부터 돌려요. 운영 DB는 비어 있어서 V1부터 돌려요.
+- `deploy.sh`는 새 백엔드로 바꾸기 **직전에** `pg_dump`를 서버의 `backups/`에 남겨요(최근 5개). 이전이 잘못되면:
+  ```
+  docker compose stop backend-dev
+  docker compose exec -T postgres pg_restore -U postgres -d charactermap_dev --clean < backups/dev-날짜.dump
+  # 예전 이미지 태그로 되돌린 뒤 다시 켜기
+  ```
+- 이전 파일은 한 번 머지되면 고치지 않아요(Flyway가 checksum으로 막아요). 바꿀 게 있으면 새 번호 파일을 더해요.
+
 ## 프론트
 프론트도 같은 서버에서 떠요. Actions가 `npm run build` 결과를 작은 Caddy 이미지(`character-map-web`)에 담고,
 앞단 Caddy가 `/api/...`는 백엔드로, 나머지는 화면으로 넘겨요. 주소가 하나라 CORS 설정이 필요 없어요.

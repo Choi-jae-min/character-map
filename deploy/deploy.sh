@@ -66,6 +66,12 @@ fi
 [[ -f env/caddy/dev-auth.caddy ]] || printf 'respond "dev 준비 중" 503\n' > env/caddy/dev-auth.caddy
 chmod 644 env/caddy/*.caddy; chmod 755 env/caddy
 
+# 새 백엔드가 켜질 때 Flyway가 표를 바꾸므로, 바꾸기 전 DB를 서버 디스크에 한 벌 남긴다 (최근 5개만).
+# 되살리기: docker compose exec -T postgres pg_restore -U postgres -d charactermap_$ENV --clean < backups/파일
+mkdir -p backups
+docker compose exec -T postgres pg_dump -U postgres -Fc "charactermap_$ENV" > "backups/$ENV-$(date -u +%Y%m%dT%H%M%SZ).dump"
+ls -1t backups/"$ENV"-*.dump | tail -n +6 | xargs -r rm --
+
 # 새 이미지로 백엔드·화면 바꾸기
 docker compose --profile "$ENV" pull "backend-$ENV" "web-$ENV"
 docker compose --profile "$ENV" up -d "backend-$ENV" "web-$ENV"
