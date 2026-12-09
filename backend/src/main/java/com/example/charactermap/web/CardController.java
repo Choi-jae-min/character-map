@@ -1,70 +1,44 @@
 package com.example.charactermap.web;
 
+import com.example.charactermap.security.CurrentUser;
+import com.example.charactermap.security.Login;
 import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.CardService;
-import com.example.charactermap.web.dto.CardDto;
-import com.example.charactermap.web.dto.Requests.Position;
-import com.example.charactermap.web.dto.Requests.UpdateCard;
-import jakarta.validation.Valid;
+import com.example.charactermap.service.OpService;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.WebRequest;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 
-/** 한 시점의 인물 카드: 내용, 위치, 사진. 인물은 이름(?name=)으로 가리킨다. */
+/** 인물 사진 (바이너리). 인물은 이름(?name=)으로 가리킨다. 다른 고치기는 OpController. */
 @RestController
 @RequestMapping("/api/snapshots/{id}")
 public class CardController {
     private final CardService cards;
+    private final OpService ops;
     private final AccessGuard guard;
 
-    public CardController(CardService cards, AccessGuard guard) {
+    public CardController(CardService cards, OpService ops, AccessGuard guard) {
         this.cards = cards;
+        this.ops = ops;
         this.guard = guard;
     }
 
-    @PutMapping("/cards")
-    public CardDto update(@PathVariable Long id, @Valid @RequestBody UpdateCard body) {
-        guard.editSnapshot(id);
-        return cards.update(id, body);
-    }
-
-    @DeleteMapping("/cards")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id, @RequestParam String name) {
-        guard.editSnapshot(id);
-        cards.delete(id, name);
-    }
-
-    @PutMapping("/positions")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void savePositions(@PathVariable Long id, @RequestBody List<@Valid Position> body) {
-        guard.editSnapshot(id);
-        cards.savePositions(id, body);
-    }
-
-    @DeleteMapping("/positions")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void clearPositions(@PathVariable Long id) {
-        guard.editSnapshot(id);
-        cards.clearPositions(id);
-    }
-
+    /** 사진 올리기. 연산 기록(photo.set)과 알림은 다른 고치기와 같다. */
     @PutMapping("/photo")
     public Map<String, Integer> savePhoto(@PathVariable Long id, @RequestParam String name, @RequestBody byte[] body,
                                           @RequestHeader(HttpHeaders.CONTENT_TYPE) String type) {
-        guard.editSnapshot(id);
-        return Map.of("photoVersion", cards.savePhoto(id, name, body, type));
+        Login me = CurrentUser.require();
+        return Map.of("photoVersion", ops.photo(id, name, body, type, me.id(), me.username()));
     }
 
     @DeleteMapping("/photo")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePhoto(@PathVariable Long id, @RequestParam String name) {
-        guard.editSnapshot(id);
-        cards.deletePhoto(id, name);
+        Login me = CurrentUser.require();
+        ops.photo(id, name, null, null, me.id(), me.username());
     }
 
     /**

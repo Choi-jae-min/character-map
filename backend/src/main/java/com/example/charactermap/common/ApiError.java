@@ -1,5 +1,8 @@
 package com.example.charactermap.common;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 
 /**
@@ -9,6 +12,7 @@ import org.springframework.http.HttpStatus;
 public class ApiError extends RuntimeException {
     private final HttpStatus status;
     private final String code;
+    private final Map<String, Object> extra = new LinkedHashMap<>();
 
     public ApiError(HttpStatus status, String code, String message) {
         super(message);
@@ -32,6 +36,13 @@ public class ApiError extends RuntimeException {
         return new ApiError(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY", "요청이 너무 많아요. 잠시 뒤에 다시 해 주세요.");
     }
 
+    /** 응답에 같이 넣을 값 (예: 겹침이면 mine, theirs, by). */
+    public ApiError with(String key, Object value) {
+        extra.put(key, value);
+        return this;
+    }
+
+    public Map<String, Object> getExtra() { return extra; }
     public HttpStatus getStatus() { return status; }
     public String getCode() { return code; }
 }

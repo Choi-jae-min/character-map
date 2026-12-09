@@ -25,6 +25,8 @@ interface Props {
   onSelect: (name: string | null) => void
   onAff: (id: number) => void
   onMove: (name: string, p: Point) => void
+  /** 끄는 중 (다른 멤버 화면에 보이기만, 저장하지 않음) */
+  onDrag?: (name: string, p: Point) => void
   /** 끌어서 옮기기 (읽기 전용이면 끔) */
   draggable?: boolean
   fitKey: number
@@ -53,7 +55,18 @@ export function RelationMap(props: Props) {
     [people, positions, activeAff, onAff],
   )
   const [nodes, setNodes, onNodesChange] = useNodesState<PersonNodeType>(computedNodes)
-  useEffect(() => setNodes(computedNodes), [computedNodes, setNodes])
+  // 다른 멤버의 움직임이 들어와도 내가 끄는 중인 카드는 손 밑에 그대로 둔다
+  useEffect(
+    () =>
+      setNodes((prev) => {
+        const dragging = new Map(prev.filter((n) => n.dragging).map((n) => [n.id, n]))
+        return computedNodes.map((n) => {
+          const d = dragging.get(n.id)
+          return d ? { ...n, position: d.position, dragging: true } : n
+        })
+      }),
+    [computedNodes, setNodes],
+  )
 
   const key = useStore(boxKey)
   const boxes = useMemo(() => {
@@ -96,6 +109,7 @@ export function RelationMap(props: Props) {
       onNodeClick={(_, n) => onSelect(n.id)}
       onPaneClick={() => onSelect(null)}
       nodesDraggable={props.draggable ?? true}
+      onNodeDrag={(_, n) => props.onDrag?.(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) })}
       onNodeDragStop={(_, n) => onMove(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) })}
       nodesConnectable={false}
       elevateEdgesOnSelect={false}

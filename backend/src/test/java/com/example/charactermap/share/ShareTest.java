@@ -3,7 +3,6 @@ package com.example.charactermap.share;
 import com.example.charactermap.domain.Account;
 import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.domain.Work;
-import com.example.charactermap.service.CardService;
 import com.example.charactermap.support.ApiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ShareTest extends ApiTest {
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate db;
-    @Autowired CardService cards;
+    @Autowired com.example.charactermap.repository.SnapshotRepository snapshots;
 
     Account owner, friend, other;
     MockHttpSession ownerS, friendS, otherS;
@@ -157,7 +156,7 @@ class ShareTest extends ApiTest {
 
     @Test
     void publicMapOnWorkPageShowsOnlySnapshotNames() throws Exception {
-        cards.savePhoto(snapId, "가", new byte[]{1, 2}, "image/png");
+        new com.example.charactermap.support.Fill(tx, snapshots).photo(snapId, "가", new byte[]{1, 2}, "image/png");
         mvc.perform(get("/api/works/" + workId + "/maps")).andExpect(jsonPath("$.maps", hasSize(0)));
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"public\"}").session(ownerS).with(csrf()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.visibility").value("public"));
@@ -218,7 +217,8 @@ class ShareTest extends ApiTest {
         mvc.perform(get("/api/maps/" + mapId).session(ownerS)).andExpect(jsonPath("$.hidden").value("저작권 신고"));
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"public\"}").session(ownerS).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("HIDDEN"));
-        mvc.perform(json(patch("/api/snapshots/" + snapId), "{\"name\":\"1부 끝\"}").session(ownerS).with(csrf())).andExpect(status().isOk());
+        mvc.perform(json(post("/api/maps/" + mapId + "/ops"), "{\"clientOpId\":\"h1\",\"type\":\"snapshot.update\",\"id\":" + snapId + ",\"rev\":1,\"name\":\"1부 끝\"}")
+                .session(ownerS).with(csrf())).andExpect(status().isOk());
         assertThat(mailer.recent().get(0).to()).isEqualTo(owner.getEmail());
         assertThat(mailer.recent().get(0).text()).contains("저작권 신고");
         // 풀면 비공개로 돌아간다

@@ -3,18 +3,17 @@ package com.example.charactermap.config;
 import com.example.charactermap.domain.Account;
 import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.WorkRepository;
-import com.example.charactermap.service.AffiliationService;
-import com.example.charactermap.service.CardService;
 import com.example.charactermap.service.MapService;
-import com.example.charactermap.service.RelationService;
+import com.example.charactermap.service.OpService;
+import com.example.charactermap.service.SnapshotService;
 import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.MapDetail;
-import com.example.charactermap.web.dto.RelationDto;
-import com.example.charactermap.web.dto.Requests.UpdateCard;
+import com.example.charactermap.web.dto.Op;
 import com.example.charactermap.web.dto.WorkInfo;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.*;
 
@@ -51,7 +50,7 @@ public class SampleData {
 
     @Bean
     ApplicationRunner seed(WorkRepository works, AccountRepository accounts, WorkService workService, MapService mapService,
-                          RelationService relationService, CardService cardService, AffiliationService affiliationService) {
+                          OpService ops, SnapshotService snapshots, JsonMapper json) {
         return args -> {
             if (works.count() > 0) return;
             Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElse(null);
@@ -59,18 +58,29 @@ public class SampleData {
             WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지");
             MapDetail m = mapService.create(w.id(), admin.getId(), "1부 끝");
             Long snap = m.snapshots().get(0).id();
-            List<RelationDto> rels = new ArrayList<>();
+            int[] n = {0};
+            // 연산 하나 적용하고 결과 data를 돌려준다
+            java.util.function.Function<Map<String, Object>, Map<?, ?>> run = fields -> {
+                Map<String, Object> f = new HashMap<>(fields);
+                f.put("clientOpId", "seed-" + (++n[0]));
+                String out = ops.applyAs(m.id(), admin.getId(), admin.getUsername(), json.convertValue(f, Op.class));
+                return (Map<?, ?>) json.readValue(out, Map.class).get("data");
+            };
             for (String[] r : RELATIONS) {
-                rels.add(new RelationDto(r[0], r[2], r[1], r[3], r[4], r[5].equals("star"), r[6]));
+                run.apply(Map.of("type", "relation.add", "snapshotId", snap, "a", r[0], "b", r[2], "kind", r[1],
+                        "label", r[3], "color", r[4], "starred", r[5].equals("star"), "status", r[6]));
             }
-            relationService.replaceAll(snap, rels);
             Map<String, Long> affIds = new HashMap<>();
+            Map<String, Long> cardIds = new HashMap<>();
+            for (var c : snapshots.get(snap).cards()) cardIds.put(c.name(), c.id());
             for (String[] c : CARDS) {
                 List<Long> ids = new ArrayList<>();
                 for (String a : c[1].split(",")) {
-                    ids.add(affIds.computeIfAbsent(a, n -> affiliationService.add(m.id(), n).id()));
+                    ids.add(affIds.computeIfAbsent(a, x ->
+                            ((Number) run.apply(Map.of("type", "affiliation.add", "name", x)).get("id")).longValue()));
                 }
-                cardService.update(snap, new UpdateCard(c[0], c[3], c[2], null, ids));
+                run.apply(Map.of("type", "card.update", "id", cardIds.get(c[0]), "rev", 1L,
+                        "description", c[3], "badges", c[2], "affiliations", ids));
             }
         };
     }

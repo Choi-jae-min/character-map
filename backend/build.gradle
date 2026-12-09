@@ -27,6 +27,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-database-postgresql'
     implementation 'org.springframework.boot:spring-boot-starter-security'
+    // 실시간 공동 편집 (/ws/maps/{id})
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
     // 메일: AWS SES v2 (dev·운영). 내 컴퓨터·시험은 로그로만 남긴다 (mail/LogMailer).
     implementation platform('software.amazon.awssdk:bom:2.39.6')
     implementation('software.amazon.awssdk:sesv2') {

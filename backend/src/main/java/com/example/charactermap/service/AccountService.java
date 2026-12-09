@@ -11,16 +11,19 @@ import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.MemberRepository;
 import com.example.charactermap.repository.TokenRepository;
+import com.example.charactermap.security.AccountEnded;
 import com.example.charactermap.security.Login;
 import com.example.charactermap.security.RateLimiter;
 import com.example.charactermap.security.RateLimiter.Rule;
 import com.example.charactermap.security.Tokens;
+import com.example.charactermap.share.AccessChanged;
 import com.example.charactermap.web.dto.AccountDtos.AccountInfo;
 import com.example.charactermap.web.dto.AccountDtos.SharedMap;
 import com.example.charactermap.web.dto.AccountDtos.SignUp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,12 +52,13 @@ public class AccountService {
     private final PasswordEncoder encoder;
     private final Outbox outbox;
     private final RateLimiter limiter;
+    private final ApplicationEventPublisher events;
     private final String termsVersion;
     /** 없는 아이디로 로그인할 때도 같은 시간이 걸리게 비교할 해시 */
     private final String dummyHash;
 
     public AccountService(AccountRepository accounts, TokenRepository tokens, MapRepository maps, MemberRepository members,
-                          PasswordEncoder encoder, Outbox outbox, RateLimiter limiter,
+                          PasswordEncoder encoder, Outbox outbox, RateLimiter limiter, ApplicationEventPublisher events,
                           @Value("${app.terms-version}") String termsVersion) {
         this.accounts = accounts;
         this.tokens = tokens;
@@ -63,6 +67,7 @@ public class AccountService {
         this.encoder = encoder;
         this.outbox = outbox;
         this.limiter = limiter;
+        this.events = events;
         this.termsVersion = termsVersion;
         this.dummyHash = encoder.encode("dummy-password-for-timing");
     }
@@ -149,6 +154,7 @@ public class AccountService {
         checkPassword(password, a.getUsername());
         t.use();
         a.changePassword(encoder.encode(password));
+        events.publishEvent(new AccountEnded(a.getId()));
     }
 
     // ---- 탈퇴 ----
@@ -180,6 +186,8 @@ public class AccountService {
         members.deleteByAccountId(a.getId());
         tokens.deleteByAccount(a);
         accounts.delete(a);
+        owned.forEach(m -> events.publishEvent(AccessChanged.gone(m.getId())));
+        events.publishEvent(new AccountEnded(a.getId()));
         log.info("탈퇴: 계정 {} 관계도 {}개 지움", a.getId(), owned.size());
     }
 

@@ -11,6 +11,8 @@ interface Props {
   snap: SnapshotInfo | null
   saveText: string
   saveError: boolean
+  /** 지금 같이 보고 있는 다른 멤버 */
+  others?: string[]
   mode: Mode
   onToggleTheme: () => void
   /** 멤버(작성자·공동작업자)만 고친다. 아니면 시점 고르기만 (정책 5장). */
@@ -47,6 +49,7 @@ export function Header(p: Props) {
       ) : (
         p.work && <span className="save">읽기 전용 · {p.work.owner}님의 관계도</span>
       )}
+      {p.others && p.others.length > 0 && <Presence names={p.others} />}
       <div className="head-actions">
         <button
           type="button"
@@ -169,5 +172,20 @@ function SnapshotPicker(p: Props & { work: MapDetail; snap: SnapshotInfo }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** 함께 편집 중인 사람: 이름 첫 글자 동그라미, 3명까지 (DESIGN 9장) */
+function Presence({ names }: { names: string[] }) {
+  const label = `함께 편집 중: ${names.join(', ')}`
+  return (
+    <span className="presence" role="status" aria-label={label} title={label}>
+      {names.slice(0, 3).map((n) => (
+        <span key={n} className="dot">
+          {n.slice(0, 1).toUpperCase()}
+        </span>
+      ))}
+      {names.length > 3 && <span className="dot more">+{names.length - 3}</span>}
+    </span>
   )
 }

@@ -12,6 +12,8 @@ export type PersonView = {
   picked: boolean
   /** 사진 자리에 이름 첫 글자 (사진 없이 내보낼 때, 정책 5장) */
   letter?: boolean
+  /** 다른 멤버가 끄는 중이면 그 사람 이름 (DESIGN 9장) */
+  by?: string
 }
 
 interface Props {
@@ -26,13 +28,14 @@ interface Props {
  */
 export function PersonCard({ p, activeAff, onAff }: Props) {
   const first = p.affs[0]
-  const cls = ['person', p.main && 'main', p.dim && 'dim', p.dead && 'dead', p.picked && 'picked'].filter(Boolean).join(' ')
+  const cls = ['person', p.main && 'main', p.dim && 'dim', p.dead && 'dead', p.picked && 'picked', p.by && 'remote'].filter(Boolean).join(' ')
   const pickAff = (e: MouseEvent) => {
     e.stopPropagation()
     if (first && onAff) onAff(first.id)
   }
   return (
     <div className={cls}>
+      {p.by && <span className="by-tag">{p.by}님</span>}
       <span className="thumb">
         {p.photoUrl ? (
           <img src={p.photoUrl} alt="" draggable={false} />

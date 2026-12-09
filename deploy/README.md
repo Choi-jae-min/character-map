@@ -6,7 +6,7 @@ develop에 머지되면 GitHub Actions가 백엔드 이미지를 만들어 EC2�
 ```
 GitHub Actions ──(백엔드·화면 이미지)──▶ ghcr.io ──▶ EC2
       └──(SSM Run Command: "deploy.sh dev")──▶ EC2  (22번 포트를 열 필요 없음)
-                                        ├─ caddy        :443  HTTPS, dev 비밀번호 잠금, /api → 백엔드 / 나머지 → 화면
+                                        ├─ caddy        :443  HTTPS, dev 비밀번호 잠금, /api·/ws → 백엔드 / 나머지 → 화면
                                         ├─ web-dev      화면 (web-prod는 나중에)
                                         ├─ backend-dev  ← Parameter Store /charactermap/dev/
                                         ├─ backend-prod ← /charactermap/prod/ (나중에)
@@ -104,7 +104,7 @@ GitHub 내 프로필 → Packages → `character-map-backend` → Package settin
 
 ## 프론트
 프론트도 같은 서버에서 떠요. Actions가 `npm run build` 결과를 작은 Caddy 이미지(`character-map-web`)에 담고,
-앞단 Caddy가 `/api/...`는 백엔드로, 나머지는 화면으로 넘겨요. 주소가 하나라 CORS 설정이 필요 없어요.
+앞단 Caddy가 `/api/...`와 실시간 연결 `/ws/...`(WebSocket)는 백엔드로, 나머지는 화면으로 넘겨요. 주소가 하나라 CORS 설정이 필요 없어요.
 나중에 프론트만 떼어내고 싶으면(Vercel, S3+CloudFront 등) 앞단 `caddy/Caddyfile`의 `handle` 부분만 바꾸면 돼요.
 
 **첫 배포 뒤 한 번**: Packages에서 `character-map-web`도 **Public**으로 바꿔 주세요 (백엔드 이미지와 같은 이유).

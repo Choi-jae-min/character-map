@@ -17,6 +17,10 @@ public class Snapshot {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** 고친 번호. 고칠 때마다 1씩 오른다 (같은 줄 겹침 확인, 정책 5장). */
+    @Column(nullable = false)
+    private long rev = 1;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private RelMap map;
 
@@ -93,6 +97,8 @@ public class Snapshot {
     }
 
     public Long getId() { return id; }
+    public long getRev() { return rev; }
+    public void bump() { rev++; }
     public RelMap getMap() { return map; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

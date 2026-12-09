@@ -1,0 +1,1004 @@
+{
+  "info": {
+    "name": "character-map 5단계 한 줄 연산",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "로컬 서버에 돌린다. 이메일 인증을 마친 회원 셋(userA·passA, userB·passB·emailB, userC·passC)을 --env-var로 넘긴다. 실시간 연결(WebSocket)은 SocketTest가 본다. COOKIE_SECURE=false (http)."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// GET이 아니면 XSRF-TOKEN 쿠키 값을 머리글로 (이름이 [no-csrf]로 시작하면 빼고)",
+          "const t = pm.collectionVariables.get('xsrf');",
+          "if (t && pm.request.method !== 'GET' && !pm.info.requestName.startsWith('[no-csrf]')) pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: t });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// 응답마다 새 XSRF-TOKEN을 기억 (로그인하면 바뀐다)",
+          "pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie').forEach(h => { const m = /XSRF-TOKEN=([^;]*)/.exec(h.value); if (m) pm.collectionVariables.set('xsrf', m[1]); });"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "xsrf",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "[no-csrf] 시작: XSRF 쿠키",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A 로그인",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{userA}}\", \"password\": \"{{passA}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "작품 만들기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/works",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"실시간 시험 {{$timestamp}}\", \"genre\": \"기타\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('workId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계도 만들기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"workId\": \"{{workId}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('mapId', pm.response.json().id); pm.collectionVariables.set('snapId', pm.response.json().snapshots[0].id);",
+              "pm.test('version 0', () => pm.expect(pm.response.json().version).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계 더하기 (seq 1, rev 1, 카드 둘)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-r1-{{$timestamp}}\", \"type\": \"relation.add\", \"snapshotId\": \"{{snapId}}\", \"a\": \"카엘\", \"b\": \"서하\", \"label\": \"호위\", \"color\": \"blue\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json(); pm.collectionVariables.set('relId', j.data.relation.id); pm.collectionVariables.set('r1', j.clientOpId);",
+              "pm.test('seq 1', () => pm.expect(j.seq).to.eql(1)); pm.test('rev 1', () => pm.expect(j.data.relation.rev).to.eql(1)); pm.test('카드 둘', () => pm.expect(j.data.cards).to.have.length(2)); pm.test('by', () => pm.expect(j.by).to.eql(pm.variables.get('userA')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "같은 clientOpId 다시: 한 번만 반영",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"{{r1}}\", \"type\": \"relation.add\", \"snapshotId\": \"{{snapId}}\", \"a\": \"카엘\", \"b\": \"서하\", \"label\": \"호위\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('같은 seq', () => pm.expect(pm.response.json().seq).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관계 고치기 rev 1 → 2",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-u1-{{$timestamp}}\", \"type\": \"relation.update\", \"id\": \"{{relId}}\", \"rev\": 1, \"label\": \"계약 호위\", \"starred\": true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json().data.relation; pm.test('rev 2', () => pm.expect(r.rev).to.eql(2)); pm.test('보낸 칸만', () => { pm.expect(r.label).to.eql('계약 호위'); pm.expect(r.color).to.eql('blue'); pm.expect(r.starred).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "옛 rev로 고치기: 409 충돌",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-u2-{{$timestamp}}\", \"type\": \"relation.update\", \"id\": \"{{relId}}\", \"rev\": 1, \"label\": \"원수\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+              "const j = pm.response.json(); pm.test('안내', () => pm.expect(j.detail).to.include('님이 방금 이 줄을 고쳤어요')); pm.test('mine', () => pm.expect(j.mine.label).to.eql('원수')); pm.test('theirs', () => { pm.expect(j.theirs.label).to.eql('계약 호위'); pm.expect(j.theirs.rev).to.eql(2); }); pm.test('by', () => pm.expect(j.by).to.eql(pm.variables.get('userA')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "시점 읽기: 저장되지 않음",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/snapshots/{{snapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json(); pm.test('계약 호위', () => pm.expect(j.relations[0].label).to.eql('계약 호위'));",
+              "pm.collectionVariables.set('cardId', j.cards.find(c => c.name === '서하').id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "위치 놓기 1",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-p1-{{$timestamp}}\", \"type\": \"position.set\", \"id\": \"{{cardId}}\", \"x\": 10, \"y\": 20}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "위치 놓기 2 (rev 없이 마지막 값)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-p2-{{$timestamp}}\", \"type\": \"position.set\", \"id\": \"{{cardId}}\", \"x\": 30.5, \"y\": 40}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "마지막 위치가 최종",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/snapshots/{{snapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const c = pm.response.json().cards.find(c => c.name === '서하'); pm.test('x 30.5', () => pm.expect(c.x).to.eql(30.5)); pm.test('y 40', () => pm.expect(c.y).to.eql(40));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "소속 더하기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-a1-{{$timestamp}}\", \"type\": \"affiliation.add\", \"name\": \"기사단\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('affId', pm.response.json().data.id);",
+              "pm.test('rev 1', () => pm.expect(pm.response.json().data.rev).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "카드 고치기 (설명, 소속)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-c1-{{$timestamp}}\", \"type\": \"card.update\", \"id\": \"{{cardId}}\", \"rev\": 1, \"description\": \"몰락한 가문의 영애\", \"affiliations\": [\"{{affId}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const c = pm.response.json().data; pm.test('rev 2', () => pm.expect(c.rev).to.eql(2)); pm.test('소속', () => pm.expect(c.affiliations).to.eql([Number(pm.collectionVariables.get('affId'))])); pm.test('위치 그대로', () => pm.expect(c.x).to.eql(30.5));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "소속 이름 바꾸기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-a2-{{$timestamp}}\", \"type\": \"affiliation.update\", \"id\": \"{{affId}}\", \"rev\": 1, \"name\": \"흑기사단\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('rev 2', () => pm.expect(pm.response.json().data.rev).to.eql(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "옛 rev로 소속 지우기: 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-a3-{{$timestamp}}\", \"type\": \"affiliation.delete\", \"id\": \"{{affId}}\", \"rev\": 1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));",
+              "pm.test('theirs 이름', () => pm.expect(pm.response.json().theirs.name).to.eql('흑기사단'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "시점 더하기 (복사, 회차)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-s1-{{$timestamp}}\", \"type\": \"snapshot.add\", \"name\": \"2부\", \"copyFrom\": \"{{snapId}}\", \"episode\": 40}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const s = pm.response.json().data; pm.collectionVariables.set('snap2', s.id); pm.test('회차 40', () => pm.expect(s.episode).to.eql(40)); pm.test('rev 1', () => pm.expect(s.rev).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "시점 회차 비우기",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-s2-{{$timestamp}}\", \"type\": \"snapshot.update\", \"id\": \"{{snap2}}\", \"rev\": 1, \"clearEpisode\": true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('회차 없음', () => pm.expect(pm.response.json().data.episode).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "놓친 연산 (after=2)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/ops?after=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json(); pm.test('reload 아님', () => pm.expect(j.reload).to.eql(false)); pm.test('3부터 차례로', () => pm.expect(j.ops.map(o => o.seq)).to.eql(Array.from({length: j.seq - 2}, (_, i) => i + 3))); pm.test('마지막은 시점 고치기', () => pm.expect(j.ops[j.ops.length - 1].type).to.eql('snapshot.update'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "인물 지우기: 관계도 함께",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-d1-{{$timestamp}}\", \"type\": \"card.delete\", \"id\": \"{{cardId}}\", \"rev\": 2}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('관계 지움', () => pm.expect(pm.response.json().data.relations).to.eql([Number(pm.collectionVariables.get('relId'))]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "모르는 연산 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-x1-{{$timestamp}}\", \"type\": \"relation.fly\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "clientOpId 없으면 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\": \"card.add\", \"snapshotId\": \"{{snapId}}\", \"name\": \"레아\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "rev 없으면 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-x2-{{$timestamp}}\", \"type\": \"affiliation.update\", \"id\": \"{{affId}}\", \"name\": \"x\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "예전 통째 저장은 없음",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/snapshots/{{snapId}}/relations",
+        "body": {
+          "mode": "raw",
+          "raw": "[]"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 또는 405', () => pm.expect(pm.response.code).to.be.oneOf([404, 405]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 초대",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/invites",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{emailB}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('inviteId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[no-csrf] 비회원",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비회원 연산 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-n1\", \"type\": \"affiliation.add\", \"name\": \"x\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "비회원 비공개 연산 기록 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/ops?after=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C 로그인 (멤버 아님)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{userC}}\", \"password\": \"{{passC}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C 연산 404 (비공개)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-c-1\", \"type\": \"affiliation.add\", \"name\": \"x\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 로그인",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{userB}}\", \"password\": \"{{passB}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 수락",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/invites/{{inviteId}}/accept"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 관계 더하기 (다음 seq)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-b1-{{$timestamp}}\", \"type\": \"relation.add\", \"snapshotId\": \"{{snapId}}\", \"a\": \"카엘\", \"b\": \"도윤\", \"label\": \"동료\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json(); pm.test('by B', () => pm.expect(j.by).to.eql(pm.variables.get('userB'))); pm.collectionVariables.set('lastSeq', j.seq);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 놓친 연산: 빈 목록",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}/ops?after={{lastSeq}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('없음', () => pm.expect(pm.response.json().ops).to.have.length(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "B 로그아웃",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{base}}/api/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

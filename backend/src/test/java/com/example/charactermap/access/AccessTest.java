@@ -6,7 +6,6 @@ import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.domain.Visibility;
 import com.example.charactermap.domain.Work;
 import com.example.charactermap.repository.MemberRepository;
-import com.example.charactermap.service.CardService;
 import com.example.charactermap.support.ApiTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,7 +27,7 @@ class AccessTest extends ApiTest {
     enum Who { OWNER, EDITOR, STRANGER, ANON, ADMIN }
 
     @Autowired MemberRepository members;
-    @Autowired CardService cards;
+    @Autowired com.example.charactermap.repository.SnapshotRepository snapshots;
     @Autowired TransactionTemplate tx;
 
     Account owner, editor, stranger, admin;
@@ -49,11 +48,19 @@ class AccessTest extends ApiTest {
             mapId = m.getId();
             snapId = m.getSnapshots().get(0).getId();
         });
-        cards.savePhoto(snapId, "가", new byte[]{1, 2, 3}, "image/jpeg");
+        new com.example.charactermap.support.Fill(tx, snapshots).photo(snapId, "가", new byte[]{1, 2, 3}, "image/jpeg");
     }
 
     private void visibility(Visibility v) {
         tx.executeWithoutResult(s -> maps.getOrThrow(mapId).setVisibility(v));
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger OPS = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** 연산 하나. clientOpId는 매번 새로. */
+    private MockHttpServletRequestBuilder op(String body) {
+        String withId = "{\"clientOpId\":\"t" + OPS.incrementAndGet() + "\"," + body.substring(1);
+        return json(post("/api/maps/" + mapId + "/ops"), withId);
     }
 
     private final java.util.Map<Who, MockHttpSession> sessions = new java.util.EnumMap<>(Who.class);
@@ -84,8 +91,9 @@ class AccessTest extends ApiTest {
         mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(status().is(read));
         mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().is(read));
         mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가"))).andExpect(status().is(read));
-        mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/cards"), "{\"name\":\"나\"}"))).andExpect(status().is(write));
-        mvc.perform(as(who, json(post("/api/maps/" + mapId + "/affiliations"), "{\"name\":\"가문\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, op("{\"type\":\"card.add\",\"snapshotId\":" + snapId + ",\"name\":\"나\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, op("{\"type\":\"affiliation.add\",\"name\":\"가문\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, get("/api/maps/" + mapId + "/ops"))).andExpect(status().is(read));
         if (member) {
             mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
                     .andExpect(header().string("Cache-Control", "no-cache, private"))
@@ -108,10 +116,11 @@ class AccessTest extends ApiTest {
         // 공개 관계도 사진은 비회원도 본다 (정책 2장), 1분 공용 캐시
         mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=60, public"));
-        mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/cards"), "{\"name\":\"나\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, op("{\"type\":\"card.add\",\"snapshotId\":" + snapId + ",\"name\":\"나\"}"))).andExpect(status().is(write));
         mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/photo").param("name", "가"), "x")
                 .contentType("image/jpeg"))).andExpect(status().is(write));
-        mvc.perform(as(who, delete("/api/snapshots/" + snapId + "/positions"))).andExpect(status().is(member ? 204 : write));
+        mvc.perform(as(who, op("{\"type\":\"position.clear\",\"snapshotId\":" + snapId + "}"))).andExpect(status().is(write));
+        mvc.perform(as(who, get("/api/maps/" + mapId + "/ops"))).andExpect(status().is(write));
     }
 
     @ParameterizedTest
@@ -130,6 +139,34 @@ class AccessTest extends ApiTest {
     void creatingMapNeedsLogin(Who who) throws Exception {
         long workId = maps.findById(mapId).orElseThrow().getWork().getId();
         mvc.perform(as(who, json(post("/api/maps"), "{\"workId\":" + workId + "}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
+    }
+
+    /**
+     * 공개 철회 (정책 2장·5장 "사진과 캐시"): 공개일 때 받은 사진은 public 1분 캐시였지만,
+     * 비공개로 돌리거나 신고로 내리면 서버는 바로 비멤버에게 404를 주고, 멤버에게는 private no-cache로 바꿔 준다.
+     */
+    @org.junit.jupiter.api.Test
+    void withdrawingPublicStopsPhotoAndCache() throws Exception {
+        visibility(Visibility.PUBLIC);
+        String etag = mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=60, public"))
+                .andReturn().getResponse().getHeader("ETag");
+
+        visibility(Visibility.PRIVATE);
+        for (Who who : new Who[]{Who.ANON, Who.STRANGER, Who.ADMIN}) {
+            mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가").header("If-None-Match", etag)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().isNotFound());
+        }
+        mvc.perform(as(Who.EDITOR, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache, private"));
+
+        // 신고로 내림도 같다 (공개 상태로 남아 있어도 비공개처럼)
+        visibility(Visibility.PUBLIC);
+        tx.executeWithoutResult(s -> maps.getOrThrow(mapId).hide("시험"));
+        mvc.perform(as(Who.ANON, get("/api/snapshots/" + snapId + "/photo").param("name", "가"))).andExpect(status().isNotFound());
+        mvc.perform(as(Who.OWNER, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache, private"));
     }
 
     @org.junit.jupiter.api.Test

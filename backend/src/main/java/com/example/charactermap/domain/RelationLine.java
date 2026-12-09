@@ -17,6 +17,10 @@ public class RelationLine {
 
     private int sortOrder;
 
+    /** 고친 번호. 고칠 때마다 1씩 오른다 (같은 줄 겹침 확인, 정책 5장). */
+    @Column(nullable = false)
+    private long rev = 1;
+
     @Column(nullable = false)
     private String fromName;
 
@@ -62,6 +66,9 @@ public class RelationLine {
     }
 
     public Long getId() { return id; }
+    public long getRev() { return rev; }
+    public Snapshot getSnapshot() { return snapshot; }
+    public void bump() { rev++; }
     public int getSortOrder() { return sortOrder; }
     public String getFromName() { return fromName; }
     public String getToName() { return toName; }
