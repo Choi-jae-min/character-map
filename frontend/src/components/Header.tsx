@@ -11,6 +11,8 @@ interface Props {
   snap: SnapshotInfo | null
   saveText: string
   saveError: boolean
+  /** 지금 같이 보고 있는 다른 멤버 */
+  others?: string[]
   mode: Mode
   onToggleTheme: () => void
   /** 멤버(작성자·공동작업자)만 고친다. 아니면 시점 고르기만 (정책 5장). */
@@ -43,6 +45,7 @@ export function Header(p: Props) {
       {p.canEdit ? (
         <span className={`save${p.saveError ? ' error' : ''}`} role="status">
           {p.saveText}
+          {p.others && p.others.length > 0 && <span className="who"> · 함께 편집 중: {p.others.join(', ')}</span>}
         </span>
       ) : (
         p.work && <span className="save">읽기 전용 · {p.work.owner}님의 관계도</span>

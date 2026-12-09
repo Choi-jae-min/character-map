@@ -1,4 +1,5 @@
-import type { Affiliation, Card, HomeData, MapBrief, MapDetail, Members, Point, Relation, SnapshotDetail, SnapshotInfo, Visibility, WorkInfo, WorkPage, WorkSummary } from './types'
+import type { HomeData, MapBrief, MapDetail, Members, SnapshotDetail, Visibility, WorkInfo, WorkPage, WorkSummary } from './types'
+import type { Op, OpEvent, Replay } from './live/ops'
 
 /** 서버 오류. code는 화면이 구분할 짧은 코드 (LOGIN_REQUIRED, EMAIL_UNVERIFIED, TOO_MANY …). */
 export class ApiError extends Error {
@@ -6,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string | null,
+    /** 오류 본문 전체 (409 충돌의 mine·theirs·by 등) */
+    readonly body: Record<string, unknown> = {},
   ) {
     super(message)
   }
@@ -43,21 +46,23 @@ export async function call<T>(method: string, url: string, body?: unknown, raw?:
   if (!res.ok) {
     let msg = `${method} ${url} 실패 (${res.status})`
     let code: string | null = null
+    let body: Record<string, unknown> = {}
     try {
       const j = await res.json()
       if (j?.message || j?.detail) msg = j.message ?? j.detail
       code = j?.code ?? null
+      body = j ?? {}
     } catch {
       /* 본문이 JSON이 아니면 기본 메시지 */
     }
-    throw new ApiError(msg, res.status, code)
+    throw new ApiError(msg, res.status, code, body)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
 
 const q = (name: string) => `name=${encodeURIComponent(name)}`
 
-export type CardUpdate = Pick<Card, 'name' | 'description' | 'badges' | 'main' | 'affiliations'>
+const newOpId = () => crypto.randomUUID()
 
 export const api = {
   home: () => call<HomeData>('GET', '/api/home'),
@@ -82,28 +87,18 @@ export const api = {
   invite: (id: number, email: string) => call<Members['invites'][number]>('POST', `/api/maps/${id}/invites`, { email }),
   cancelInvite: (inviteId: number) => call<void>('DELETE', `/api/invites/${inviteId}`),
 
-  createSnapshot: (mapId: number, name: string, copyFrom: number | null, episode: number | null) =>
-    call<SnapshotInfo>('POST', `/api/maps/${mapId}/snapshots`, { name, copyFrom, episode }),
-  /** 시점 이름·회차 바꾸기. episode가 null이면 회차를 비운다. */
-  updateSnapshot: (id: number, name: string, episode: number | null) =>
-    call<SnapshotInfo>('PATCH', `/api/snapshots/${id}`, { name, episode, clearEpisode: episode === null }),
   snapshot: (id: number) => call<SnapshotDetail>('GET', `/api/snapshots/${id}`),
-  saveText: (id: number, relationsText: string) => call<void>('PUT', `/api/snapshots/${id}/text`, { relationsText }),
-  saveRelations: (id: number, relations: Relation[]) => call<void>('PUT', `/api/snapshots/${id}/relations`, relations),
 
-  saveCard: (id: number, card: CardUpdate) => call<Card>('PUT', `/api/snapshots/${id}/cards`, card),
-  deleteCard: (id: number, name: string) => call<void>('DELETE', `/api/snapshots/${id}/cards?${q(name)}`),
-  savePositions: (id: number, positions: Record<string, Point>) =>
-    call<void>('PUT', `/api/snapshots/${id}/positions`, Object.entries(positions).map(([name, p]) => ({ name, ...p }))),
-  clearPositions: (id: number) => call<void>('DELETE', `/api/snapshots/${id}/positions`),
+  /** 한 줄 단위 고치기 (정책 5장). clientOpId는 여기서 붙인다. 다시 보낼 때는 같은 번호를 쓴다. */
+  op: (mapId: number, op: Op, clientOpId: string = newOpId()) =>
+    call<OpEvent>('POST', `/api/maps/${mapId}/ops`, { ...op, clientOpId }),
+  /** after 다음 연산들 (연결이 끊겼던 동안) */
+  opsSince: (mapId: number, after: number) => call<Replay>('GET', `/api/maps/${mapId}/ops?after=${after}`),
+
   savePhoto: (id: number, name: string, blob: Blob) =>
     call<{ photoVersion: number }>('PUT', `/api/snapshots/${id}/photo?${q(name)}`, undefined, blob),
   deletePhoto: (id: number, name: string) => call<void>('DELETE', `/api/snapshots/${id}/photo?${q(name)}`),
   photoUrl: (id: number, name: string, v: number) => `/api/snapshots/${id}/photo?${q(name)}&v=${v}`,
-
-  addAffiliation: (mapId: number, name: string) => call<Affiliation>('POST', `/api/maps/${mapId}/affiliations`, { name }),
-  renameAffiliation: (id: number, name: string) => call<Affiliation>('PATCH', `/api/affiliations/${id}`, { name }),
-  deleteAffiliation: (id: number) => call<void>('DELETE', `/api/affiliations/${id}`),
 }
 
 /** 새 작품과 그 작품의 첫 관계도를 만든다. 관계도 id를 돌려준다. */

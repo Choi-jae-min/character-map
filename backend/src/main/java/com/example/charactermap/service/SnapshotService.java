@@ -27,7 +27,7 @@ public class SnapshotService {
     @Transactional(readOnly = true)
     public SnapshotDetail get(Long id) {
         Snapshot s = snapshots.getOrThrow(id);
-        return new SnapshotDetail(s.getId(), s.getMap().getId(), s.getName(), s.getEpisode(), s.getRelationsText(),
+        return new SnapshotDetail(s.getId(), s.getRev(), s.getMap().getId(), s.getName(), s.getEpisode(), s.getRelationsText(),
                 s.getRelations().stream().map(RelationDto::of).toList(),
                 s.getCards().stream().map(CardDto::of).toList(),
                 labelColors(s));

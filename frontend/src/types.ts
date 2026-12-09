@@ -12,7 +12,15 @@ export interface Relation {
   status: RelStatus
 }
 
-export interface Card {
+/** 서버에 저장된 줄: 고정 id와 고친 번호(rev). 고칠 때 rev를 같이 보내 충돌을 알아챈다 (정책 5장). */
+export interface Saved {
+  id: number
+  rev: number
+}
+
+export type RelationRow = Relation & Saved
+
+export interface Card extends Saved {
   name: string
   x: number | null
   y: number | null
@@ -26,6 +34,7 @@ export interface Card {
 
 export interface Affiliation {
   id: number
+  rev: number
   name: string
 }
 
@@ -34,15 +43,17 @@ export interface SnapshotInfo {
   id: number
   name: string
   episode: number | null
+  rev?: number
 }
 
 export interface SnapshotDetail {
   id: number
+  rev: number
   mapId: number
   name: string
   episode: number | null
   relationsText: string
-  relations: Relation[]
+  relations: RelationRow[]
   cards: Card[]
   labelColors: Record<string, string>
 }
