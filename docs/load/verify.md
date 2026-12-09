@@ -21,7 +21,7 @@
 | #19 | 문서: 이 파일, `docs/load/README.md`(메모리 결론 조건부, seed 해시 `{bcrypt}` 접두어), 호스트 측정 파일 `docs/load/host.compose.yaml`, `docs/load/host/` | - |
 
 - 로컬: `cd backend && ./gradlew test` → **85개 통과**, 실패 0, 건너뜀 0 (전에는 80개. Testcontainers Postgres 시험 포함)
-- CI: 아래 "CI 결과"에 적어요.
+- CI (#19, 커밋 `8da795b`): 백엔드 빌드·테스트 통과(1분 30초), 프론트 빌드 통과 — [실행 48240321798](https://github.com/Choi-jae-min/character-map/actions/runs/48240321798)
 - #15~#18은 고치지 않았어요. 3절의 권고(한 번에 머지)를 따르면 옮길 필요가 없어요.
 
 ---
