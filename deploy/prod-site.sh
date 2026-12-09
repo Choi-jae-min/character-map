@@ -6,6 +6,8 @@ set -euo pipefail
 host="${1:?사용법: ./prod-site.sh <PROD_HOST>}"
 cat <<CADDY
 ${host} {
+	# 요청 본문 상한. dev와 같은 조각(deploy/caddy/Caddyfile의 body_limits)을 쓴다: 사진 2,000,000바이트, 그 밖 64KiB, 넘으면 413.
+	import body_limits
 	handle /api/* {
 		reverse_proxy backend-prod:8080
 	}
