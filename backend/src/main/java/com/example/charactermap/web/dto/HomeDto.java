@@ -14,9 +14,9 @@ public record HomeDto(Stats stats, List<MyMap> maps, List<MyMap> joined, List<Sh
     /**
      * 내 관계도 카드 하나 = 관계도 하나와 그 관계도에서 최근에 고친 시점.
      * visibility: "private" · "public" (정책 5장). owner: 작성자 아이디 ("참여 중"에 보여 줌).
-     * hidden: 신고로 내려가 있으면 true.
+     * hidden: 신고로 내려가 있으면 true. thumb: 그 시점의 이름 없는 모양 (디자인 14장 "관계도 썸네일").
      */
     public record MyMap(Long mapId, Long workId, String title, String genre, Long snapshotId, String snapshotName,
                         Integer episode, int people, int relations, LocalDateTime updatedAt, String visibility,
-                        String owner, boolean hidden) {}
+                        String owner, boolean hidden, MapThumb thumb) {}
 }

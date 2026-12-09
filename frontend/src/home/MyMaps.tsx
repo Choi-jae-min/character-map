@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { colorOf, SWATCHES, type Mode } from '../palette'
+import { MapThumb } from '../components/MapThumb'
+import type { Mode } from '../palette'
 import { Link, mapPath } from '../router'
 import { snapLabel } from '../api'
 import type { HomeData, MyMap } from '../types'
@@ -54,9 +55,9 @@ export function MyMaps({ data, mode, onNew }: { data: HomeData | null; mode: Mod
       {/* 데이터가 온 뒤에 그린다. 먼저 그리면 스크롤 맞춤이 "새 관계도" 카드에 붙어서 목록 끝으로 밀린다 */}
       {data && (
         <div className="map-row" ref={row} onScroll={onScroll}>
-          {data.maps.map((m, i) => (
+          {data.maps.map((m) => (
             <Link key={m.mapId} to={mapPath(m.mapId, m.snapshotId)} className="map-card">
-              <MapThumb mode={mode} color={colorOf(SWATCHES[i % SWATCHES.length].id, mode)} dashed={i % 2 === 1} />
+              <MapThumb thumb={m.thumb} mode={mode} />
               <div className="map-card-body">
                 <div className="map-title">{m.title}</div>
                 <div className="map-tags">
@@ -84,28 +85,5 @@ export function MyMaps({ data, mode, onNew }: { data: HomeData | null; mode: Mod
         <div style={{ transform: `translateX(${bar}%)` }} />
       </div>
     </section>
-  )
-}
-
-/** 카드 위의 작은 관계도 그림 (장식). 선 색은 관계 색 견본에서. */
-function MapThumb({ color, dashed, mode }: { color: string; dashed: boolean; mode: Mode }) {
-  const plain = colorOf(null, mode)
-  return (
-    <div className="map-thumb">
-      <svg width="100%" height="140" viewBox="0 0 276 140" aria-hidden="true">
-        <path d="M96 46 Q138 26 180 46" fill="none" stroke={color} strokeWidth="3" />
-        <path d="M70 60 Q88 96 112 106" fill="none" stroke={plain} strokeWidth="2" />
-        <path d="M206 60 Q188 96 164 106" fill="none" stroke={plain} strokeWidth="2" strokeDasharray={dashed ? '5 5' : undefined} />
-        <rect x="22" y="32" width="74" height="28" rx="9" fill="var(--card)" stroke="var(--ink)" strokeWidth="1.5" />
-        <rect x="27" y="37" width="18" height="18" rx="6" fill="var(--photo)" />
-        <rect x="50" y="42" width="34" height="7" rx="3.5" fill="var(--line)" />
-        <rect x="180" y="32" width="74" height="28" rx="9" fill="var(--card)" stroke="var(--line)" />
-        <rect x="185" y="37" width="18" height="18" rx="6" fill="var(--photo)" />
-        <rect x="208" y="42" width="34" height="7" rx="3.5" fill="var(--line)" />
-        <rect x="101" y="96" width="74" height="28" rx="9" fill="var(--card)" stroke="var(--line)" />
-        <rect x="106" y="101" width="18" height="18" rx="6" fill="var(--photo)" />
-        <rect x="129" y="106" width="34" height="7" rx="3.5" fill="var(--line)" />
-      </svg>
-    </div>
   )
 }

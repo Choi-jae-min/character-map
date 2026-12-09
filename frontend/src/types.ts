@@ -115,6 +115,14 @@ export interface WorkSummary {
   title: string
   genre: string | null
   mapCount: number
+  /** 가장 최근에 고친 공개 관계도의 이름 없는 모양 (정책 8장). 공개 관계도가 없으면 null. */
+  thumb: MapThumbData | null
+}
+
+/** 관계도 썸네일: 이름 없이 자리와 선만. a·b는 people 순번, color는 별표 관계일 때만. */
+export interface MapThumbData {
+  people: { x: number | null; y: number | null; main: boolean }[]
+  lines: { a: number; b: number; kind: Direction; color: string | null; dashed: boolean }[]
 }
 
 /** 홈 "내 관계도" 카드 하나: 관계도와 그 관계도에서 최근에 고친 시점. */
@@ -132,6 +140,7 @@ export interface MyMap {
   visibility: Visibility
   owner: string
   hidden: boolean
+  thumb: MapThumbData
 }
 
 export interface ReceivedInvite {

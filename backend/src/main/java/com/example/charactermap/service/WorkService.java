@@ -6,6 +6,7 @@ import com.example.charactermap.domain.Snapshot;
 import com.example.charactermap.domain.Work;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.web.dto.MapThumb;
 import com.example.charactermap.web.dto.SnapshotSummary;
 import com.example.charactermap.web.dto.WorkInfo;
 import com.example.charactermap.web.dto.WorkPage;
@@ -46,7 +47,14 @@ public class WorkService {
     }
 
     private WorkSummary summary(Work w) {
-        return new WorkSummary(w.getId(), w.getTitle(), w.getGenre(), maps.countOpenByWork(w.getId()));
+        List<RelMap> open = maps.findOpenByWork(w.getId());
+        MapThumb thumb = open.stream()
+                .max(Comparator.comparing(RelMap::getUpdatedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(RelMap::getId))
+                .map(HomeService::recent)
+                .map(MapThumb::of)
+                .orElse(null);
+        return new WorkSummary(w.getId(), w.getTitle(), w.getGenre(), open.size(), thumb);
     }
 
     /** 작품 페이지: 전체 공개 관계도를 회차 순으로 (회차가 없는 관계도는 맨 뒤). 비회원도 본다. */

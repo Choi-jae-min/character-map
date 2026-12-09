@@ -115,6 +115,54 @@ class HomeAndWorkTest {
         assertThat(first.snapshotName()).isEqualTo("1화");
         assertThat(first.people()).isEqualTo(3);
         assertThat(first.visibility()).isEqualTo("private");
+        assertThat(first.thumb().people()).hasSize(3); // 비공개여도 내 관계도에는 썸네일
+        assertThat(first.thumb().lines()).hasSize(2);
+    }
+
+    @Test
+    void workThumbIsNamelessShapeOfLatestOpenMap() throws InterruptedException {
+        MapDetail old = newMap("달빛 정원", null, "처음");
+        MapDetail fresh = mapService.create(old.workId(), admin.getId(), "100화");
+        MapDetail secret = mapService.create(old.workId(), admin.getId(), "비공개");
+        long oldSnap = old.snapshots().get(0).id(), freshSnap = fresh.snapshots().get(0).id();
+        fill().relation(oldSnap, "가", "나", "짝사랑");
+        assertThat(workService.list(null).get(0).thumb()).isNull(); // 공개 관계도가 없으면 없음
+
+        makePublic(old.id());
+        makePublic(fresh.id());
+        fill().relation(freshSnap, "갑", "을", "스승");
+        fill().relation(freshSnap, "갑", "병", "원수");
+        tx.executeWithoutResult(st -> {
+            var snap = snapshots.getOrThrow(freshSnap);
+            snap.card("갑").moveTo(10.0, 20.0);
+            snap.getRelations().get(0).set("갑", "을", "both", "스승", "blue", true, "secret");
+        });
+        Thread.sleep(5);
+        tx.executeWithoutResult(st -> maps.getOrThrow(fresh.id()).touch());
+        fill().relation(secret.snapshots().get(0).id(), "x", "y", "z"); // 비공개는 고르지 않는다
+        tx.executeWithoutResult(st -> maps.getOrThrow(secret.id()).touch());
+
+        com.example.charactermap.web.dto.MapThumb t = workService.list(null).get(0).thumb();
+        assertThat(t.people()).hasSize(3); // 갑·을·병 (가·나 관계도가 아님)
+        assertThat(t.people().get(0)).isEqualTo(new com.example.charactermap.web.dto.MapThumb.Person(10.0, 20.0, false)); // 관계가 가장 많은 갑
+        assertThat(t.lines()).containsExactly(
+                new com.example.charactermap.web.dto.MapThumb.Line(0, 1, "both", "blue", true), // 별표라 색
+                new com.example.charactermap.web.dto.MapThumb.Line(0, 2, "one", null, false));    // 별표 없으면 색 없음
+    }
+
+    @Test
+    void workThumbKeepsAtMostEightMostConnectedPeople() {
+        MapDetail m = newMap("인물 많은 작품", null, "처음");
+        long snap = m.snapshots().get(0).id();
+        for (int i = 1; i <= 10; i++) fill().relation(snap, "중심", "인물" + i, "동료");
+        fill().relation(snap, "인물10", "인물9", "남매");
+        makePublic(m.id());
+
+        com.example.charactermap.web.dto.MapThumb t = workService.list(null).get(0).thumb();
+        assertThat(t.people()).hasSize(com.example.charactermap.web.dto.MapThumb.MAX_PEOPLE);
+        assertThat(t.people().get(0).main()).isTrue(); // 중심: 관계 10개
+        assertThat(t.lines()).allSatisfy(e -> assertThat(e.a()).isLessThan(8).isNotEqualTo(e.b()));
+        assertThat(t.lines()).hasSize(7 + 1); // 중심-인물 7개 + 인물10-인물9
     }
 
     private void makePublic(Long mapId) {
