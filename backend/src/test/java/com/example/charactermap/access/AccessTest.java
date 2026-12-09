@@ -1,0 +1,147 @@
+package com.example.charactermap.access;
+
+import com.example.charactermap.domain.Account;
+import com.example.charactermap.domain.MapMember;
+import com.example.charactermap.domain.RelMap;
+import com.example.charactermap.domain.Visibility;
+import com.example.charactermap.domain.Work;
+import com.example.charactermap.repository.MemberRepository;
+import com.example.charactermap.service.CardService;
+import com.example.charactermap.support.ApiTest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * 권한 표 시험 (정책 5장): 역할 5가지(작성자·공동작업자·비멤버 회원·비회원·운영자) × 공개 상태 2가지 × 대상(API, 사진).
+ * 소켓은 5단계 시험에서 본다.
+ */
+class AccessTest extends ApiTest {
+    enum Who { OWNER, EDITOR, STRANGER, ANON, ADMIN }
+
+    @Autowired MemberRepository members;
+    @Autowired CardService cards;
+    @Autowired TransactionTemplate tx;
+
+    Account owner, editor, stranger, admin;
+    long mapId, snapId;
+
+    @BeforeEach
+    void setUp() {
+        owner = member("owner");
+        editor = member("editor");
+        stranger = member("stranger");
+        admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
+        tx.executeWithoutResult(s -> {
+            Work w = works.save(new Work("권한 시험"));
+            RelMap m = new RelMap(w, owner);
+            m.addSnapshot("처음", "");
+            maps.save(m);
+            members.save(new MapMember(m, editor));
+            mapId = m.getId();
+            snapId = m.getSnapshots().get(0).getId();
+        });
+        cards.savePhoto(snapId, "가", new byte[]{1, 2, 3}, "image/jpeg");
+    }
+
+    private void visibility(Visibility v) {
+        tx.executeWithoutResult(s -> maps.getOrThrow(mapId).setVisibility(v));
+    }
+
+    private final java.util.Map<Who, MockHttpSession> sessions = new java.util.EnumMap<>(Who.class);
+
+    /** 역할마다 한 번만 로그인한다 (로그인 요청 제한에 걸리지 않게). */
+    private MockHttpServletRequestBuilder as(Who who, MockHttpServletRequestBuilder b) throws Exception {
+        MockHttpSession s = sessions.get(who);
+        if (s == null && who != Who.ANON) {
+            s = switch (who) {
+                case OWNER -> login(owner);
+                case EDITOR -> login(editor);
+                case STRANGER -> login(stranger);
+                default -> login("boss", "admin-pass-1234");
+            };
+            sessions.put(who, s);
+        }
+        return s == null ? b.with(csrf()) : b.session(s).with(csrf());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Who.class)
+    void privateMap(Who who) throws Exception {
+        visibility(Visibility.PRIVATE);
+        boolean member = who == Who.OWNER || who == Who.EDITOR;
+        int read = member ? 200 : 404; // 운영자도 남의 비공개 관계도는 못 본다
+        int write = member ? 200 : who == Who.ANON ? 401 : 404;
+
+        mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(status().is(read));
+        mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().is(read));
+        mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가"))).andExpect(status().is(read));
+        mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/cards"), "{\"name\":\"나\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, json(post("/api/maps/" + mapId + "/affiliations"), "{\"name\":\"가문\"}"))).andExpect(status().is(write));
+        if (member) {
+            mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                    .andExpect(header().string("Cache-Control", "no-cache, private"))
+                    .andExpect(header().exists("ETag"));
+            mvc.perform(as(who, get("/api/maps/" + mapId)))
+                    .andExpect(jsonPath("$.role").value(who == Who.OWNER ? "owner" : "editor"));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Who.class)
+    void publicMap(Who who) throws Exception {
+        visibility(Visibility.PUBLIC);
+        boolean member = who == Who.OWNER || who == Who.EDITOR;
+        int write = member ? 200 : who == Who.ANON ? 401 : 403;
+
+        mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value(who == Who.OWNER ? "owner" : who == Who.EDITOR ? "editor" : "viewer"));
+        mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().isOk());
+        // 공개 관계도 사진은 비회원도 본다 (정책 2장), 1분 공용 캐시
+        mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=60, public"));
+        mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/cards"), "{\"name\":\"나\"}"))).andExpect(status().is(write));
+        mvc.perform(as(who, json(put("/api/snapshots/" + snapId + "/photo").param("name", "가"), "x")
+                .contentType("image/jpeg"))).andExpect(status().is(write));
+        mvc.perform(as(who, delete("/api/snapshots/" + snapId + "/positions"))).andExpect(status().is(member ? 204 : write));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Who.class)
+    void sharedWorkInfo(Who who) throws Exception {
+        long workId = maps.findById(mapId).orElseThrow().getWork().getId();
+        mvc.perform(as(who, get("/api/works/" + workId))).andExpect(status().isOk());
+        // 작품 등록은 회원, 고치기는 운영자만 (정책 6장)
+        mvc.perform(as(who, json(post("/api/works"), "{\"title\":\"새 작품\"}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
+        int patch = who == Who.ADMIN ? 200 : who == Who.ANON ? 401 : 403;
+        mvc.perform(as(who, json(patch("/api/works/" + workId), "{\"genre\":\"무협\"}"))).andExpect(status().is(patch));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Who.class)
+    void creatingMapNeedsLogin(Who who) throws Exception {
+        long workId = maps.findById(mapId).orElseThrow().getWork().getId();
+        mvc.perform(as(who, json(post("/api/maps"), "{\"workId\":" + workId + "}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
+    }
+
+    @org.junit.jupiter.api.Test
+    void privatePhotoRevalidatesWithEtag() throws Exception {
+        visibility(Visibility.PRIVATE);
+        MockHttpSession s = login(owner);
+        String etag = mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가").session(s))
+                .andReturn().getResponse().getHeader("ETag");
+        mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가").session(s).header("If-None-Match", etag))
+                .andExpect(status().isNotModified());
+        // 비공개로 바뀐 뒤에는 같은 ETag를 들고 와도 비회원은 404
+        mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가").header("If-None-Match", etag))
+                .andExpect(status().isNotFound());
+    }
+}

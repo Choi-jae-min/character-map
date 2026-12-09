@@ -1,5 +1,6 @@
 package com.example.charactermap.web;
 
+import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.RelationService;
 import com.example.charactermap.service.SnapshotService;
 import com.example.charactermap.web.dto.RelationDto;
@@ -20,25 +21,30 @@ import java.util.List;
 public class SnapshotController {
     private final SnapshotService snapshots;
     private final RelationService relations;
+    private final AccessGuard guard;
 
-    public SnapshotController(SnapshotService snapshots, RelationService relations) {
+    public SnapshotController(SnapshotService snapshots, RelationService relations, AccessGuard guard) {
         this.snapshots = snapshots;
         this.relations = relations;
+        this.guard = guard;
     }
 
     @PostMapping("/maps/{mapId}/snapshots")
     @ResponseStatus(HttpStatus.CREATED)
     public SnapshotSummary create(@PathVariable Long mapId, @Valid @RequestBody CreateSnapshot body) {
+        guard.edit(mapId);
         return snapshots.create(mapId, body.name(), body.copyFrom(), body.episode());
     }
 
     @GetMapping("/snapshots/{id}")
     public SnapshotDetail get(@PathVariable Long id) {
+        guard.readSnapshot(id);
         return snapshots.get(id);
     }
 
     @PatchMapping("/snapshots/{id}")
     public SnapshotSummary update(@PathVariable Long id, @Valid @RequestBody UpdateSnapshot body) {
+        guard.editSnapshot(id);
         return snapshots.update(id, body.name(), body.episode(), body.clearEpisode());
     }
 
@@ -46,12 +52,14 @@ public class SnapshotController {
     @PutMapping("/snapshots/{id}/text")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateText(@PathVariable Long id, @RequestBody RelationsText body) {
+        guard.editSnapshot(id);
         snapshots.updateText(id, body.relationsText());
     }
 
     @PutMapping("/snapshots/{id}/relations")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void replaceRelations(@PathVariable Long id, @RequestBody List<@Valid RelationDto> body) {
+        guard.editSnapshot(id);
         relations.replaceAll(id, body);
     }
 }

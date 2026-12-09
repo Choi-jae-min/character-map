@@ -1,8 +1,7 @@
 package com.example.charactermap.web;
 
-import com.example.charactermap.common.NotFoundException;
-import com.example.charactermap.domain.Account;
-import com.example.charactermap.repository.AccountRepository;
+import com.example.charactermap.security.CurrentUser;
+import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.MapService;
 import com.example.charactermap.web.dto.MapDetail;
 import com.example.charactermap.web.dto.Requests.CreateMap;
@@ -15,24 +14,23 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/maps")
 public class MapController {
     private final MapService maps;
-    private final AccountRepository accounts;
+    private final AccessGuard guard;
 
-    public MapController(MapService maps, AccountRepository accounts) {
+    public MapController(MapService maps, AccessGuard guard) {
         this.maps = maps;
-        this.accounts = accounts;
+        this.guard = guard;
     }
 
-    /** 새 관계도. 계정 기능 전에는 주인이 운영자 계정이다. */
+    /** 새 관계도. 만든 사람이 작성자이고 비공개로 시작한다. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MapDetail create(@Valid @RequestBody CreateMap body) {
-        Account owner = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN)
-                .orElseThrow(() -> new NotFoundException("운영자 계정이 없어요."));
-        return maps.create(body.workId(), owner, MapService.FIRST_SNAPSHOT);
+        return maps.create(body.workId(), CurrentUser.require().id(), MapService.FIRST_SNAPSHOT);
     }
 
+    /** 멤버이거나 전체 공개일 때만. 아니면 404. */
     @GetMapping("/{id}")
     public MapDetail get(@PathVariable Long id) {
-        return maps.get(id);
+        return maps.get(id, guard.read(id));
     }
 }

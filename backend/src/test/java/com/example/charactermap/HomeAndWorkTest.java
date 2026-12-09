@@ -49,7 +49,7 @@ class HomeAndWorkTest {
 
     private MapDetail newMap(String title, String genre, String snap) {
         WorkInfo w = workService.create(title, genre);
-        return mapService.create(w.id(), admin, snap);
+        return mapService.create(w.id(), admin.getId(), snap);
     }
 
     @Test
@@ -80,7 +80,7 @@ class HomeAndWorkTest {
     @Test
     void oneWorkCanHaveManyMaps() {
         MapDetail a = newMap("달빛 정원", null, "처음");
-        MapDetail b = mapService.create(a.workId(), admin, "100화 기준");
+        MapDetail b = mapService.create(a.workId(), admin.getId(), "100화 기준");
         assertThat(b.id()).isNotEqualTo(a.id());
         assertThat(workService.list(null).get(0).mapCount()).isEqualTo(2);
     }
@@ -102,7 +102,7 @@ class HomeAndWorkTest {
         Thread.sleep(5);
         relationService.replaceAll(a.snapshots().get(0).id(), List.of(rel("가", "나", "짝사랑"), rel("나", "다", "원수")));
 
-        HomeDto home = homeService.home();
+        HomeDto home = homeService.home(admin.getId());
         assertThat(home.stats().works()).isEqualTo(2);
         assertThat(home.stats().people()).isEqualTo(5); // 가·나·다 + 갑·을
         assertThat(home.stats().relations()).isEqualTo(3);

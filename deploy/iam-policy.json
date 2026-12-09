@@ -19,6 +19,12 @@
       "Effect": "Allow",
       "Action": "s3:PutObject",
       "Resource": "arn:aws:s3:::BUCKET_NAME/*"
+    },
+    {
+      "Sid": "SesSend",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "SES_IDENTITY_ARN"
     }
   ]
 }

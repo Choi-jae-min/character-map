@@ -1,20 +1,45 @@
 import type { Affiliation, Card, HomeData, MapDetail, Point, Relation, SnapshotDetail, SnapshotInfo, WorkInfo, WorkSummary } from './types'
 
-async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
+/** 서버 오류. code는 화면이 구분할 짧은 코드 (LOGIN_REQUIRED, EMAIL_UNVERIFIED, TOO_MANY …). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string | null,
+  ) {
+    super(message)
+  }
+}
+
+/** 서버가 준 CSRF 토큰 (XSRF-TOKEN 쿠키). 바꾸는 요청마다 X-XSRF-TOKEN 머리글로 돌려보낸다. */
+function csrfToken(): string | null {
+  const c = document.cookie.split('; ').find((x) => x.startsWith('XSRF-TOKEN='))
+  return c ? decodeURIComponent(c.slice('XSRF-TOKEN='.length)) : null
+}
+
+export async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (raw) headers['Content-Type'] = raw.type
+  else if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = method === 'GET' ? null : csrfToken()
+  if (token) headers['X-XSRF-TOKEN'] = token
   const res = await fetch(url, {
     method,
-    headers: raw ? { 'Content-Type': raw.type } : body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
+    credentials: 'same-origin',
     body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   })
   if (!res.ok) {
     let msg = `${method} ${url} 실패 (${res.status})`
+    let code: string | null = null
     try {
       const j = await res.json()
       if (j?.message || j?.detail) msg = j.message ?? j.detail
+      code = j?.code ?? null
     } catch {
       /* 본문이 JSON이 아니면 기본 메시지 */
     }
-    throw new Error(msg)
+    throw new ApiError(msg, res.status, code)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
