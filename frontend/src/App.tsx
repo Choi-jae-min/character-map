@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
-import { api, createWorkAndMap, openWork } from './api'
+import { api, setReadOnly } from './api'
 import { placeMissing } from './layout'
 import { parseText, toText } from './parse'
 import { autoMain, type Box } from './geometry'
@@ -8,7 +8,7 @@ import { personDim, relDim, type Focus } from './look'
 import { suggestColor, ENDED, PLAIN } from './palette'
 import { useTheme } from './theme'
 import { exportPng } from './exportImage'
-import type { Affiliation, Card, Direction, MapDetail, Point, Relation, SnapshotDetail, SnapshotInfo, WorkSummary } from './types'
+import type { Affiliation, Card, Direction, MapBrief, MapDetail, Point, Relation, SnapshotDetail, SnapshotInfo } from './types'
 import { RelationMap } from './components/RelationMap'
 import { Header } from './components/Header'
 import { Link, mapPath, navigate } from './router'
@@ -18,6 +18,11 @@ import { RelationList } from './components/RelationList'
 import { BulkDialog } from './components/BulkDialog'
 import type { PersonView } from './components/PersonCard'
 import { CloseIcon } from './components/icons'
+import { useSession } from './account/session'
+import { SpoilerGate, seen } from './share/SpoilerGate'
+import { ShareDialog } from './share/ShareDialog'
+import { ExportDialog } from './share/ExportDialog'
+import { ViewPanel } from './share/ViewPanel'
 
 type SaveState = 'saved' | 'saving' | 'error'
 const COLOR_ALL_KEY = 'character-map:color-all'
@@ -50,11 +55,20 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('이미지 변환 실패'))), 'image/jpeg', 0.85))
 }
 
-/** 관계도 편집 화면 (/maps/{mapId}). 홈에서 작품을 고르면 여기로 온다. work는 이 관계도(작품 정보 포함)다. */
+/**
+ * 관계도 화면 (/maps/{mapId}). work는 이 관계도(작품 정보 포함)다.
+ * 멤버는 고치고, 공개 관계도를 보는 비멤버는 읽기만 한다 (정책 5장).
+ * 비멤버는 시점마다 스포일러 확인을 누른 뒤에야 관계도 내용과 사진을 불러온다 (정책 8장).
+ */
 export default function App({ mapId, snapId }: { mapId: number; snapId: number | null }) {
   const [mode, toggleTheme] = useTheme()
+  const { user } = useSession()
   const [work, setWork] = useState<MapDetail | null>(null)
-  const [works, setWorks] = useState<WorkSummary[]>([])
+  /** 확인 창을 띄울 시점과, 확인하면 할 일 */
+  const [gate, setGate] = useState<{ brief: MapBrief; snap: SnapshotInfo; then: () => void } | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const [exportAsk, setExportAsk] = useState(false)
+  const readOnlyRef = useRef(false)
   const [snap, setSnap] = useState<SnapshotInfo | null>(null)
   const [relations, setRelations] = useState<Relation[]>([])
   const [cards, setCards] = useState<Record<string, Card>>({})
@@ -74,6 +88,8 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
   const boxesRef = useRef<Record<string, Box>>({})
 
   const track = useCallback(async <T,>(p: Promise<T>): Promise<T | undefined> => {
+    // 읽기 전용이면 api가 보내지 않고 거절한다. 저장 상태는 바꾸지 않는다.
+    if (readOnlyRef.current) return p.catch(() => undefined)
     setSaveState('saving')
     try {
       const v = await p
@@ -93,8 +109,8 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
       let rels = s.relations
       const cardMap: Record<string, Card> = {}
       for (const c of s.cards) cardMap[c.name] = c
-      // 예전 저장 방식(관계 글)이 남아 있으면 한 줄씩 저장으로 옮긴다
-      if (rels.length === 0 && s.relationsText.trim()) {
+      // 예전 저장 방식(관계 글)이 남아 있으면 한 줄씩 저장으로 옮긴다 (고칠 수 있는 사람만)
+      if (rels.length === 0 && s.relationsText.trim() && !readOnlyRef.current) {
         const parsed = parseText(s.relationsText)
         rels = parsed.relations.map((r, i) => ({ ...r, color: suggestColor(r.label, s.labelColors, i), starred: false }))
         for (const n of parsed.names) cardMap[n] ??= emptyCard(n)
@@ -120,29 +136,33 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
   )
 
   // 주소의 관계도를 연다. 시점은 주소의 ?s=, 없으면 그 관계도의 마지막 시점.
+  // 먼저 brief(작품 이름·시점 이름·회차)만 받고, 비멤버면 확인을 누른 뒤에 내용을 받는다.
   useEffect(() => {
     ;(async () => {
+      let b: MapBrief
       try {
-        setWorks(await api.works())
-      } catch {
-        setLoadError('서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.')
+        b = await api.brief(mapId)
+      } catch (e) {
+        const status = (e as { status?: number }).status
+        setLoadError(status === 404 ? '이 관계도를 찾지 못했어요. 비공개이거나 지워졌을 수 있어요.' : '서버에 연결하지 못했어요.')
         return
       }
-      let w: MapDetail
-      try {
-        w = await api.map(mapId)
-      } catch {
-        setLoadError('이 관계도를 찾지 못했어요.')
-        return
+      readOnlyRef.current = b.role === 'viewer'
+      setReadOnly(readOnlyRef.current)
+      const s = b.snapshots.find((x) => x.id === snapId) ?? b.snapshots[b.snapshots.length - 1]
+      const open = async () => {
+        try {
+          const w = await api.map(mapId)
+          setWork(w)
+          await applySnapshot(await api.snapshot(s.id))
+        } catch {
+          setLoadError('관계도를 불러오지 못했어요.')
+        }
       }
-      try {
-        setWork(w)
-        const s = w.snapshots.find((x) => x.id === snapId) ?? w.snapshots[w.snapshots.length - 1]
-        await applySnapshot(await api.snapshot(s.id))
-      } catch {
-        setLoadError('관계도를 불러오지 못했어요.')
-      }
+      if (b.role === 'viewer' && !seen(mapId, s.id)) setGate({ brief: b, snap: s, then: open })
+      else await open()
     })()
+    return () => setReadOnly(false)
     // 시점은 처음 열 때만 주소에서 읽는다 (바꿀 때는 주소만 고친다)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapId, applySnapshot])
@@ -176,7 +196,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     const added = placeMissing(names, relations, positions)
     if (Object.keys(added).length === 0) return
     setPositions((prev) => ({ ...prev, ...added }))
-    track(api.savePositions(snap.id, added))
+    if (!readOnlyRef.current) track(api.savePositions(snap.id, added))
   }, [names, relations, positions, snap, track])
 
   const affiliations = work?.affiliations ?? []
@@ -301,7 +321,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
   const onMove = (name: string, p: Point) => {
     if (!snap) return
     setPositions((prev) => ({ ...prev, [name]: p }))
-    track(api.savePositions(snap.id, { [name]: p }))
+    if (!readOnlyRef.current) track(api.savePositions(snap.id, { [name]: p }))
   }
   const relayout = async () => {
     if (!snap) return
@@ -335,35 +355,25 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     return m
   }, [names, cards])
 
-  // ---- 작품·시점 ----
-  const renameWork = (title: string) => {
-    if (!work || !title.trim() || title.trim() === work.title) return
-    setWork({ ...work, title: title.trim() })
-    setWorks((ws) => ws.map((w) => (w.id === work.workId ? { ...w, title: title.trim() } : w)))
-    track(api.renameWork(work.workId, title.trim()))
-  }
-  const changeGenre = (genre: string) => {
-    if (!work || genre.trim() === (work.genre ?? '')) return
-    const g = genre.trim() || null
-    setWork({ ...work, genre: g })
-    setWorks((ws) => ws.map((w) => (w.id === work.workId ? { ...w, genre: g } : w)))
-    track(api.setGenre(work.workId, genre))
-  }
-  const switchWork = async (w: WorkSummary) => {
-    if (work?.workId === w.id) return
-    const id = await track(openWork(w))
-    if (id) navigate(mapPath(id))
-  }
-  const newWork = async (title: string, genre: string) => {
-    const id = await track(createWorkAndMap(title, genre))
-    if (id) navigate(mapPath(id))
-  }
+  // ---- 시점 ----
   const switchSnapshot = async (id: number) => {
     if (snap?.id === id || !work) return
-    const s = await track(api.snapshot(id))
-    if (!s) return
-    navigate(mapPath(work.id, id), { replace: true })
-    await applySnapshot(s)
+    const go = async () => {
+      let s: SnapshotDetail
+      try {
+        s = await api.snapshot(id)
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : String(e))
+        return
+      }
+      navigate(mapPath(work.id, id), { replace: true })
+      await applySnapshot(s)
+    }
+    // 비멤버는 다른 시점으로 바꿀 때 그 시점의 회차로 다시 묻는다
+    const target = work.snapshots.find((x) => x.id === id)
+    if (work.role === 'viewer' && target && !seen(work.id, id)) {
+      setGate({ brief: { id: work.id, workId: work.workId, title: work.title, role: work.role, snapshots: work.snapshots }, snap: target, then: go })
+    } else await go()
   }
   const newSnapshot = async (name: string, episode: number | null) => {
     if (!work || !snap) return
@@ -379,11 +389,12 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     track(api.updateSnapshot(snap.id, name, episode))
   }
 
-  const doExport = async () => {
+  const doExport = async (photos: boolean) => {
+    setExportAsk(false)
     if (!work || !snap) return
     setExporting(true)
     try {
-      await exportPng({ people, boxes: boxesRef.current, relations, colorAll, workTitle: work.title, snap })
+      await exportPng({ people, boxes: boxesRef.current, relations, colorAll, workTitle: work.title, snap, photos })
     } catch (e) {
       setActionError(`이미지를 만들지 못했어요: ${e instanceof Error ? e.message : e}`)
     } finally {
@@ -391,6 +402,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     }
   }
 
+  const canEdit = !!work && work.role !== 'viewer'
   const time = savedAt?.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })
   const saveText = saveState === 'saving' ? '저장 중…' : saveState === 'error' ? '저장 실패' : time ? `마지막 저장 ${time}` : '저장됨'
   const selCard = selected ? (cards[selected] ?? emptyCard(selected)) : null
@@ -401,22 +413,33 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     <div className="app">
       <Header
         work={work}
-        works={works}
-        onOpenWork={switchWork}
-        onNewWork={newWork}
         snap={snap}
         saveText={saveText}
         saveError={saveState === 'error'}
         mode={mode}
         onToggleTheme={toggleTheme}
-        onRenameWork={renameWork}
-        onChangeGenre={changeGenre}
+        canEdit={canEdit}
         onSwitch={switchSnapshot}
         onNewSnapshot={newSnapshot}
         onRenameSnapshot={renameSnapshot}
-        onExport={doExport}
+        onShare={() => setSharing(true)}
+        onExport={() => setExportAsk(true)}
         exporting={exporting}
       />
+      {gate && (
+        <SpoilerGate
+          mapId={gate.brief.id}
+          title={gate.brief.title}
+          snap={gate.snap}
+          onOk={() => {
+            const then = gate.then
+            setGate(null)
+            then()
+          }}
+        />
+      )}
+      {sharing && work && user && <ShareDialog map={work} me={user} onChanged={setWork} onClose={() => setSharing(false)} />}
+      {exportAsk && <ExportDialog member={canEdit} onExport={doExport} onClose={() => setExportAsk(false)} />}
       <main className="grid-bg">
         {loadError ? (
           <div className="empty">
@@ -426,8 +449,14 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
               <Link to="/">홈으로 가기</Link>
             </p>
           </div>
+        ) : !snap ? (
+          <div className="empty" role="status">
+            {gate ? '확인을 누르면 관계도를 불러와요.' : '불러오는 중…'}
+          </div>
         ) : names.length === 0 ? (
-          <div className="empty">오른쪽 관계 목록에서 관계를 추가하면 여기에 관계도가 그려져요.</div>
+          <div className="empty">
+            {canEdit ? '오른쪽 관계 목록에서 관계를 추가하면 여기에 관계도가 그려져요.' : '이 시점에는 아직 관계가 없어요.'}
+          </div>
         ) : (
           <ReactFlowProvider>
             <RelationMap
@@ -442,6 +471,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
               onSelect={pickPerson}
               onAff={pickAff}
               onMove={onMove}
+              draggable={canEdit}
               fitKey={fitKey}
               boxesRef={boxesRef}
             />
@@ -457,9 +487,16 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
             </button>
           </div>
         )}
-        <button type="button" className="relayout" onClick={relayout}>
-          다시 배치
-        </button>
+        {work?.hidden && (
+          <div className="hidden-band" role="status">
+            신고로 공개가 멈췄어요 · 사유: {work.hidden} · 다시 올려 달라고 운영자에게 요청할 수 있어요
+          </div>
+        )}
+        {canEdit && (
+          <button type="button" className="relayout" onClick={relayout}>
+            다시 배치
+          </button>
+        )}
         <div className="legend" aria-label="선 모양 안내">
           <span>
             <svg width="28" height="6" aria-hidden="true">
@@ -507,7 +544,8 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
             {actionError}
           </p>
         )}
-        {selCard && snap && (
+        {work && !canEdit && <ViewPanel owner={work.owner} relations={relations} selected={selCard} signedIn={!!user} />}
+        {canEdit && selCard && snap && (
           <PersonPanel
             key={selCard.name}
             card={selCard}
@@ -525,7 +563,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
             onDelete={() => deletePerson(selCard.name)}
           />
         )}
-        {work && (
+        {work && canEdit && (
           <AffiliationSection
             affiliations={affiliations}
             counts={affCounts}
@@ -536,26 +574,28 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
             onDelete={deleteAffiliation}
           />
         )}
-        <RelationList
-          relations={relations}
-          names={names}
-          snapName={snap?.name ?? ''}
-          mode={mode}
-          colorAll={colorAll}
-          dimRow={(i) =>
-            // 선 강조 중이면 나머지 줄은 조금만(0.45), 소속 강조·인물 선택이면 더(0.35) 흐리게 (시안 Main rows.op)
-            hover !== null
-              ? relDim(relations[i], i, focus, null) ? 'soft' : ''
-              : relDim(relations[i], i, { ...focus, hover: null }, null) ? 'dim' : ''
-          }
-          hover={hover}
-          onHover={setHover}
-          onAdd={addRelation}
-          onAddPerson={addPerson}
-          onChange={changeRelation}
-          onDelete={deleteRelation}
-          onBulk={() => setBulk(true)}
-        />
+        {canEdit && (
+          <RelationList
+            relations={relations}
+            names={names}
+            snapName={snap?.name ?? ''}
+            mode={mode}
+            colorAll={colorAll}
+            dimRow={(i) =>
+              // 선 강조 중이면 나머지 줄은 조금만(0.45), 소속 강조·인물 선택이면 더(0.35) 흐리게 (시안 Main rows.op)
+              hover !== null
+                ? relDim(relations[i], i, focus, null) ? 'soft' : ''
+                : relDim(relations[i], i, { ...focus, hover: null }, null) ? 'dim' : ''
+            }
+            hover={hover}
+            onHover={setHover}
+            onAdd={addRelation}
+            onAddPerson={addPerson}
+            onChange={changeRelation}
+            onDelete={deleteRelation}
+            onBulk={() => setBulk(true)}
+          />
+        )}
       </aside>
       {bulk && <BulkDialog initial={toText(relations, loners)} onApply={applyBulk} onClose={() => setBulk(false)} />}
     </div>

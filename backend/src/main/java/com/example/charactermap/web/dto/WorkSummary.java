@@ -2,7 +2,6 @@ package com.example.charactermap.web.dto;
 
 /**
  * 작품 목록·검색 한 줄.
- * mapCount: 이 작품의 관계도 수.
- * latestSnapshot, mapId: 가장 최근에 고친 관계도의 마지막 시점 이름과 그 관계도 id (관계도가 없으면 null).
+ * mapCount: 이 작품의 전체 공개 관계도 수. 비공개 관계도는 세지도, 시점 이름을 보여 주지도 않는다.
  */
-public record WorkSummary(Long id, String title, String genre, int mapCount, String latestSnapshot, Long mapId) {}
+public record WorkSummary(Long id, String title, String genre, int mapCount) {}

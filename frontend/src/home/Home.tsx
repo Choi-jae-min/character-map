@@ -13,22 +13,29 @@ import { SiteHeader } from './SiteHeader'
 import { TypedLine } from './TypedLine'
 import { WorkSearch } from './WorkSearch'
 import { Link } from '../router'
+import { Invites } from './Invites'
+import { JoinedMaps } from './JoinedMaps'
+import { loginPath, useSession } from '../account/session'
 import './home.css'
 
 // 공유·복사·공개 범위가 생기면 서버에서 받는다 (개발 순서 2단계). 그 전에는 비어 있어서 섹션이 그려지지 않는다.
 const POPULAR: PopularMap[] = []
 const FRESH: FreshSnapshot[] = []
 
-/** 홈 화면 (정책 11장, 디자인 규칙 14장). 로그인된 상태로 가정한다 (정책 12장). */
+/** 홈 화면 (정책 11장, 디자인 규칙 14장). 비회원에게는 내 관계도 대신 로그인 안내를 보여 준다. */
 export function Home() {
   const [mode, toggleTheme] = useTheme()
+  const { ready, user } = useSession()
   const [home, setHome] = useState<HomeData | null>(null)
   const [works, setWorks] = useState<WorkSummary[] | null>(null)
   const [error, setError] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
+  const loadHome = () => api.home().then(setHome, () => setError(true))
   useEffect(() => {
-    api.home().then(setHome, () => setError(true))
+    if (ready) loadHome()
+  }, [ready, user])
+  useEffect(() => {
     api.works().then(setWorks, () => setError(true))
   }, [])
 
@@ -62,7 +69,22 @@ export function Home() {
       </section>
       <Ribbon />
       <main className="home-main">
-        <MyMaps data={home} mode={mode} onNew={startNew} />
+        {user && home && <Invites items={home.invites} onChange={loadHome} />}
+        {ready && !user ? (
+          <section id="mine" className="home-sec login-prompt">
+            <h2>로그인하고 내 관계도 만들기</h2>
+            <p className="mute">작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
+            <div className="auth-links">
+              <Link to={loginPath('/')} className="primary">
+                로그인
+              </Link>
+              <Link to="/signup">가입하기</Link>
+            </div>
+          </section>
+        ) : (
+          <MyMaps data={home} mode={mode} onNew={startNew} />
+        )}
+        {user && home && <JoinedMaps items={home.joined} />}
         {FEATURES.popularMaps && <PopularMaps items={POPULAR} mode={mode} />}
       </main>
       {FEATURES.freshSnapshots && <FreshSnapshots items={FRESH} />}

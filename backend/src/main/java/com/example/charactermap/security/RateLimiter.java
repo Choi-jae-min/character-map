@@ -19,7 +19,8 @@ public class RateLimiter {
     public enum Rule {
         LOGIN_IP(20, 300), LOGIN_NAME(5, 300),
         SIGNUP_IP(5, 3600),
-        MAIL_IP(5, 3600), MAIL_TO(3, 3600);
+        MAIL_IP(5, 3600), MAIL_TO(3, 3600),
+        INVITE_USER(20, 3600);
 
         final int max;
         final long windowMs;

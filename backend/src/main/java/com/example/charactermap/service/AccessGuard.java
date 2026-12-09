@@ -3,7 +3,6 @@ package com.example.charactermap.service;
 import com.example.charactermap.common.ApiError;
 import com.example.charactermap.common.NotFoundException;
 import com.example.charactermap.domain.RelMap;
-import com.example.charactermap.domain.Visibility;
 import com.example.charactermap.repository.AffiliationRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.MemberRepository;
@@ -17,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 관계도마다 누가 무엇을 할 수 있는지 (정책 5장 권한 표).
  * - 볼 수 없는 관계도는 있는지조차 알리지 않게 404
  * - 볼 수는 있지만 고칠 수 없으면 403, 비회원이 고치려 하면 401
- * 운영자도 남의 비공개 관계도는 볼 수 없다.
+ * 운영자도 남의 비공개 관계도는 볼 수 없다. 신고로 내린 관계도는 비공개처럼 동작한다 (9장).
  */
 @Component
 @Transactional(readOnly = true)
@@ -47,7 +46,7 @@ public class AccessGuard {
             if (m.getOwner().getId().equals(userId)) return Role.OWNER;
             if (members.existsByMapIdAndAccountId(m.getId(), userId)) return Role.EDITOR;
         }
-        return m.getVisibility() == Visibility.PUBLIC ? Role.VIEWER : Role.NONE;
+        return m.isOpen() ? Role.VIEWER : Role.NONE;
     }
 
     public Role role(Long mapId) {

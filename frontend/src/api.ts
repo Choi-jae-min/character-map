@@ -1,4 +1,4 @@
-import type { Affiliation, Card, HomeData, MapDetail, Point, Relation, SnapshotDetail, SnapshotInfo, WorkInfo, WorkSummary } from './types'
+import type { Affiliation, Card, HomeData, MapBrief, MapDetail, Members, Point, Relation, SnapshotDetail, SnapshotInfo, Visibility, WorkInfo, WorkPage, WorkSummary } from './types'
 
 /** 서버 오류. code는 화면이 구분할 짧은 코드 (LOGIN_REQUIRED, EMAIL_UNVERIFIED, TOO_MANY …). */
 export class ApiError extends Error {
@@ -17,7 +17,18 @@ function csrfToken(): string | null {
   return c ? decodeURIComponent(c.slice('XSRF-TOKEN='.length)) : null
 }
 
+let readOnly = false
+
+/**
+ * 읽기 전용(공개 관계도를 보는 비멤버): 바꾸는 요청은 서버로 보내지 않는다.
+ * 화면이 편집 버튼을 숨기지만, 자동 배치처럼 저절로 저장하려는 곳도 여기서 막힌다.
+ */
+export function setReadOnly(on: boolean) {
+  readOnly = on
+}
+
 export async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
+  if (readOnly && method !== 'GET' && !url.startsWith('/api/auth/')) throw new ApiError('읽기 전용이에요.', 0, 'READ_ONLY')
   const headers: Record<string, string> = {}
   if (raw) headers['Content-Type'] = raw.type
   else if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -56,8 +67,20 @@ export const api = {
   /** 장르 바꾸기. 빈 글자면 장르를 지운다. */
   setGenre: (id: number, genre: string) => call<WorkInfo>('PATCH', `/api/works/${id}`, { genre: genre.trim() }),
 
+  /** 작품 페이지 (전체 공개 관계도, 시점 이름·회차만) */
+  workPage: (id: number) => call<WorkPage>('GET', `/api/works/${id}/maps`),
+
   map: (id: number) => call<MapDetail>('GET', `/api/maps/${id}`),
+  /** 확인 창용: 작품 이름과 시점 이름·회차만 */
+  brief: (id: number) => call<MapBrief>('GET', `/api/maps/${id}/brief`),
   createMap: (workId: number) => call<MapDetail>('POST', '/api/maps', { workId }),
+  setVisibility: (id: number, visibility: Visibility) => call<MapDetail>('PATCH', `/api/maps/${id}`, { visibility }),
+  deleteMap: (id: number) => call<void>('DELETE', `/api/maps/${id}`),
+  members: (id: number) => call<Members>('GET', `/api/maps/${id}/members`),
+  /** 작성자가 내보내기, 또는 본인이 나가기 */
+  removeMember: (id: number, accountId: number) => call<void>('DELETE', `/api/maps/${id}/members/${accountId}`),
+  invite: (id: number, email: string) => call<Members['invites'][number]>('POST', `/api/maps/${id}/invites`, { email }),
+  cancelInvite: (inviteId: number) => call<void>('DELETE', `/api/invites/${inviteId}`),
 
   createSnapshot: (mapId: number, name: string, copyFrom: number | null, episode: number | null) =>
     call<SnapshotInfo>('POST', `/api/maps/${mapId}/snapshots`, { name, copyFrom, episode }),
@@ -81,11 +104,6 @@ export const api = {
   addAffiliation: (mapId: number, name: string) => call<Affiliation>('POST', `/api/maps/${mapId}/affiliations`, { name }),
   renameAffiliation: (id: number, name: string) => call<Affiliation>('PATCH', `/api/affiliations/${id}`, { name }),
   deleteAffiliation: (id: number) => call<void>('DELETE', `/api/affiliations/${id}`),
-}
-
-/** 작품의 관계도로 간다. 관계도가 없으면 하나 만든다. */
-export async function openWork(w: Pick<WorkSummary, 'id' | 'mapId'>): Promise<number> {
-  return w.mapId ?? (await api.createMap(w.id)).id
 }
 
 /** 새 작품과 그 작품의 첫 관계도를 만든다. 관계도 id를 돌려준다. */

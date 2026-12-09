@@ -37,11 +37,11 @@ class WithdrawTest extends ApiTest {
             RelMap mine = new RelMap(w, me);
             mine.addSnapshot("처음", "");
             maps.save(mine);
-            members.save(new MapMember(mine, friend)); // 내 관계도에 친구가 참여
+            members.save(new MapMember(mine, friend, 1)); // 내 관계도에 친구가 참여
             RelMap theirs = new RelMap(w, friend);
             theirs.addSnapshot("처음", "");
             maps.save(theirs);
-            members.save(new MapMember(theirs, me)); // 친구 관계도에 내가 참여
+            members.save(new MapMember(theirs, me, 1)); // 친구 관계도에 내가 참여
             ids[0] = mine.getId();
             ids[1] = mine.getSnapshots().get(0).getId();
             ids[2] = theirs.getId();

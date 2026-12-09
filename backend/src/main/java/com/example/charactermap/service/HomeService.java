@@ -3,6 +3,7 @@ package com.example.charactermap.service;
 import com.example.charactermap.domain.RelMap;
 import com.example.charactermap.domain.Snapshot;
 import com.example.charactermap.repository.MapRepository;
+import com.example.charactermap.repository.MemberRepository;
 import com.example.charactermap.web.dto.HomeDto;
 import com.example.charactermap.web.dto.HomeDto.MyMap;
 import com.example.charactermap.web.dto.HomeDto.Stats;
@@ -21,18 +22,26 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class HomeService {
     private final MapRepository maps;
+    private final MemberRepository members;
+    private final ShareService share;
 
-    public HomeService(MapRepository maps) {
+    public HomeService(MapRepository maps, MemberRepository members, ShareService share) {
         this.maps = maps;
+        this.members = members;
+        this.share = share;
     }
 
-    /** 로그인한 사람이 작성한 관계도. 비회원이면 비어 있다. */
+    /** 숫자는 내가 작성한 관계도로만 센다. */
     public HomeDto home(Long userId) {
-        if (userId == null) return summarize(List.of());
-        return summarize(maps.findByOwnerIdOrderByUpdatedAtDesc(userId));
+        if (userId == null) return new HomeDto(new Stats(0, 0, 0), List.of(), List.of(), List.of());
+        Mine mine = summarize(maps.findByOwnerIdOrderByUpdatedAtDesc(userId));
+        List<MyMap> joined = summarize(members.mapsOf(userId)).maps();
+        return new HomeDto(mine.stats(), mine.maps(), joined, share.received(userId));
     }
 
-    static HomeDto summarize(List<RelMap> list) {
+    record Mine(Stats stats, List<MyMap> maps) {}
+
+    static Mine summarize(List<RelMap> list) {
         List<MyMap> out = new ArrayList<>();
         Set<Long> works = new HashSet<>();
         int people = 0, relations = 0;
@@ -45,7 +54,7 @@ public class HomeService {
             out.add(c);
         }
         out.sort(Comparator.comparing(MyMap::updatedAt).reversed());
-        return new HomeDto(new Stats(people, relations, works.size()), out);
+        return new Mine(new Stats(people, relations, works.size()), out);
     }
 
     /** 관계도 카드 하나: 그 관계도에서 가장 최근에 고친 시점으로. */
@@ -54,7 +63,7 @@ public class HomeService {
         if (s == null) return null;
         return new MyMap(m.getId(), m.getWork().getId(), m.getWork().getTitle(), m.getWork().getGenre(),
                 s.getId(), s.getName(), s.getEpisode(), s.peopleCount(), s.getRelations().size(),
-                editedAt(m, s), m.getVisibility().name().toLowerCase());
+                editedAt(m, s), m.getVisibility().name().toLowerCase(), m.getOwner().getUsername(), m.isHidden());
     }
 
     /** 관계도에서 가장 최근에 고친 시점. 고친 때가 같거나 없으면 나중 시점. */

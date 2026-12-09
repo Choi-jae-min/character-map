@@ -25,6 +25,8 @@ interface Props {
   onSelect: (name: string | null) => void
   onAff: (id: number) => void
   onMove: (name: string, p: Point) => void
+  /** 끌어서 옮기기 (읽기 전용이면 끔) */
+  draggable?: boolean
   fitKey: number
   boxesRef: MutableRefObject<Record<string, Box>>
 }
@@ -93,6 +95,7 @@ export function RelationMap(props: Props) {
       onNodesChange={onNodesChange}
       onNodeClick={(_, n) => onSelect(n.id)}
       onPaneClick={() => onSelect(null)}
+      nodesDraggable={props.draggable ?? true}
       onNodeDragStop={(_, n) => onMove(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) })}
       nodesConnectable={false}
       elevateEdgesOnSelect={false}

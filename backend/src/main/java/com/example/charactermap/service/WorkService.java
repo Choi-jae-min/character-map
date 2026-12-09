@@ -6,12 +6,17 @@ import com.example.charactermap.domain.Snapshot;
 import com.example.charactermap.domain.Work;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
+import com.example.charactermap.web.dto.SnapshotSummary;
 import com.example.charactermap.web.dto.WorkInfo;
+import com.example.charactermap.web.dto.WorkPage;
+import com.example.charactermap.web.dto.WorkPage.OpenMap;
 import com.example.charactermap.web.dto.WorkSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /** 공용 작품 정보: 만들기·찾기·조회·고치기 (정책 6장). */
 @Service
@@ -41,11 +46,24 @@ public class WorkService {
     }
 
     private WorkSummary summary(Work w) {
-        List<RelMap> list = maps.findByWorkIdOrderByUpdatedAtDesc(w.getId());
-        RelMap recent = list.isEmpty() ? null : list.get(0);
-        Snapshot last = recent == null ? null : recent.latestSnapshot();
-        return new WorkSummary(w.getId(), w.getTitle(), w.getGenre(), list.size(),
-                last == null ? null : last.getName(), recent == null ? null : recent.getId());
+        return new WorkSummary(w.getId(), w.getTitle(), w.getGenre(), maps.countOpenByWork(w.getId()));
+    }
+
+    /** 작품 페이지: 전체 공개 관계도를 회차 순으로 (회차가 없는 관계도는 맨 뒤). 비회원도 본다. */
+    @Transactional(readOnly = true)
+    public WorkPage page(Long id) {
+        Work w = works.getOrThrow(id);
+        List<OpenMap> list = maps.findOpenByWork(id).stream()
+                .map(m -> new OpenMap(m.getId(), topEpisode(m), m.getSnapshots().stream().map(SnapshotSummary::of).toList()))
+                .sorted(Comparator.comparing(OpenMap::episode, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(OpenMap::mapId))
+                .toList();
+        return new WorkPage(WorkInfo.of(w), list);
+    }
+
+    private static Integer topEpisode(RelMap m) {
+        return m.getSnapshots().stream().map(Snapshot::getEpisode).filter(Objects::nonNull)
+                .max(Integer::compare).orElse(null);
     }
 
     public WorkInfo create(String title, String genre) {

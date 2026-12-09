@@ -35,6 +35,12 @@ public class RelMap {
     @Column(nullable = false)
     private long version;
 
+    /** 신고로 내린 때와 사유 (정책 9·16장). 내려가 있으면 공개로 바꿔도 비공개처럼 동작한다. */
+    private LocalDateTime hiddenAt;
+
+    @Column(length = 500)
+    private String hiddenReason;
+
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<Snapshot> snapshots = new ArrayList<>();
@@ -77,6 +83,24 @@ public class RelMap {
         }
     }
 
+    /** 멤버가 아닌 사람도 볼 수 있는지: 전체 공개이고 신고로 내려가 있지 않을 때. */
+    public boolean isOpen() { return visibility == Visibility.PUBLIC && hiddenAt == null; }
+
+    public boolean isHidden() { return hiddenAt != null; }
+
+    /** 운영자가 신고로 내린다. 내용은 그대로 둔다. */
+    public void hide(String reason) {
+        hiddenAt = LocalDateTime.now();
+        hiddenReason = reason;
+    }
+
+    /** 운영자가 풀어 준다. 공개 범위는 비공개로 돌아가고, 작성자가 다시 공개로 바꾼다 (정책 16장). */
+    public void unhide() {
+        hiddenAt = null;
+        hiddenReason = null;
+        visibility = Visibility.PRIVATE;
+    }
+
     /** 내용이 바뀔 때 부른다. */
     public void touch() { updatedAt = LocalDateTime.now(); }
 
@@ -94,6 +118,8 @@ public class RelMap {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public long getVersion() { return version; }
+    public LocalDateTime getHiddenAt() { return hiddenAt; }
+    public String getHiddenReason() { return hiddenReason; }
     public List<Snapshot> getSnapshots() { return snapshots; }
     public List<Affiliation> getAffiliations() { return affiliations; }
 }
