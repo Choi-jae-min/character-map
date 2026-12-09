@@ -21,9 +21,6 @@ public interface MapRepository extends JpaRepository<RelMap, Long> {
     @Query("select m from RelMap m where m.work.id = :workId and m.visibility = com.example.charactermap.domain.Visibility.PUBLIC and m.hiddenAt is null")
     List<RelMap> findOpenByWork(Long workId);
 
-    @Query("select count(m) from RelMap m where m.work.id = :workId and m.visibility = com.example.charactermap.domain.Visibility.PUBLIC and m.hiddenAt is null")
-    int countOpenByWork(Long workId);
-
     /** 관계도 행을 잠근다 (SELECT … FOR UPDATE). 정원 확인·연산 순서를 한 번에 하나씩. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from RelMap m where m.id = :id")
