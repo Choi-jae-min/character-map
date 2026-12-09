@@ -218,10 +218,17 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     }
   }, [mapId, applySnapshot])
 
+  const [draggedBy, setDraggedBy] = useState<Record<string, string>>({})
+  const dragTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const onDrag = useCallback((d: DragEvent) => {
     if (d.snapshotId !== snapRef.current?.id) return
     const c = Object.values(cardRef.current).find((x) => x.id === d.id)
-    if (c) setPositions((p) => ({ ...p, [c.name]: { x: d.x, y: d.y } }))
+    if (!c) return
+    setPositions((p) => ({ ...p, [c.name]: { x: d.x, y: d.y } }))
+    // 누가 끄는 중인지 잠깐 보여 준다 (1.5초 동안 소식이 없으면 지운다)
+    setDraggedBy((m) => ({ ...m, [c.name]: d.by }))
+    clearTimeout(dragTimers.current[c.name])
+    dragTimers.current[c.name] = setTimeout(() => setDraggedBy(({ [c.name]: _, ...rest }) => rest), 1500)
   }, [])
 
   const onEnded = useCallback((code: number) => {
@@ -412,9 +419,10 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
         dead: badges.includes('사망'),
         dim: personDim(name, relations, focus, related),
         picked: name === selected,
+        by: draggedBy[name],
       }
     })
-  }, [names, cards, affiliations, photoUrl, isAutoMain, relations, focus, related, selected])
+  }, [names, cards, affiliations, photoUrl, isAutoMain, relations, focus, related, selected, draggedBy])
 
   // ---- 강조 (소속 강조와 인물 선택은 동시에 켜지지 않는다) ----
   const pickPerson = useCallback((name: string | null) => {

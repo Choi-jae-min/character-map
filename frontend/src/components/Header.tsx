@@ -45,11 +45,11 @@ export function Header(p: Props) {
       {p.canEdit ? (
         <span className={`save${p.saveError ? ' error' : ''}`} role="status">
           {p.saveText}
-          {p.others && p.others.length > 0 && <span className="who"> · 함께 편집 중: {p.others.join(', ')}</span>}
         </span>
       ) : (
         p.work && <span className="save">읽기 전용 · {p.work.owner}님의 관계도</span>
       )}
+      {p.others && p.others.length > 0 && <Presence names={p.others} />}
       <div className="head-actions">
         <button
           type="button"
@@ -172,5 +172,20 @@ function SnapshotPicker(p: Props & { work: MapDetail; snap: SnapshotInfo }) {
         </div>
       )}
     </div>
+  )
+}
+
+/** 함께 편집 중인 사람: 이름 첫 글자 동그라미, 3명까지 (DESIGN 9장) */
+function Presence({ names }: { names: string[] }) {
+  const label = `함께 편집 중: ${names.join(', ')}`
+  return (
+    <span className="presence" role="status" aria-label={label} title={label}>
+      {names.slice(0, 3).map((n) => (
+        <span key={n} className="dot">
+          {n.slice(0, 1).toUpperCase()}
+        </span>
+      ))}
+      {names.length > 3 && <span className="dot more">+{names.length - 3}</span>}
+    </span>
   )
 }
