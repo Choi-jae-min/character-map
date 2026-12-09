@@ -2,9 +2,26 @@
 # 도메인이 없으면 "13-125-1-2.sslip.io"처럼 IP를 점 대신 - 로 적은 주소를 쓰면
 # 그 주소로 HTTPS 인증서가 자동으로 발급된다.
 
+# 요청 본문 크기 상한 (docs/load/body-limit.md). 앱(BodyLimit)과 같은 값이다.
+# - 사진 올리기(PUT /api/snapshots/{id}/photo)는 원본 바이트 그대로(raw body) 보내므로 2,000,000바이트 (Caddy의 2MB = 2,000,000).
+# - 그 밖의 /api는 JSON 연산 하나 크기라 64KiB.
+# - 화면(정적 파일)과 /ws 업그레이드는 본문이 없어 64KiB.
+# Caddy는 Content-Length가 상한을 넘으면 본문을 백엔드로 넘기지 않고 413, chunked는 읽다가 상한에서 끊고 413.
+(body_limits) {
+	@photo path_regexp photo ^/api/snapshots/[0-9]+/photo$
+	@other not path_regexp other ^/api/snapshots/[0-9]+/photo$
+	request_body @photo {
+		max_size 2MB
+	}
+	request_body @other {
+		max_size 64KiB
+	}
+}
+
 {$DEV_HOST} {
 	# 로그인 기능이 생기기 전까지 dev는 비밀번호로 잠근다 (deploy.sh가 만든 파일).
 	import /etc/caddy-generated/dev-auth.caddy
+	import body_limits
 	handle /api/* {
 		reverse_proxy backend-dev:8080
 	}
