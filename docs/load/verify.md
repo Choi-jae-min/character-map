@@ -7,7 +7,7 @@
 | 항목 | 결과 |
 |---|---|
 | 1. 호스트 메모리 | 결론을 **조건부**로 바꿨어요. 호스트 구성 전체(컨테이너 6개, 상한은 deploy/compose.yaml 그대로)를 띄워 쟀어요. 컨테이너 합계는 가장 나쁜 경우 **1234MiB**였어요. OS 몫, 스왑, ARM CPU는 재지 못했어요. |
-| 2. 사진 조회 | 사진 한 장을 줄 때 그 시점의 카드를 모두(사진 bytea 포함) 읽고 있었어요. SQL 로그와 시험으로 확인했고, **사진 칸만 읽는 쿼리로 고쳤어요(#19)**. 시점 보기(`GET /api/snapshots/{id}`)는 아직 모든 카드 사진을 읽어요 → 남은 위험이에요. |
+| 2. 사진 조회 | 사진 한 장을 줄 때 그 시점의 카드를 모두(사진 bytea 포함) 읽고 있었어요. SQL 로그와 시험으로 확인했고, **사진 칸만 읽는 쿼리로 고쳤어요(#19)**. 시점 보기(`GET /api/snapshots/{id}`)가 모든 카드 사진을 읽던 것은 **후속 2에서 고쳤어요** (맨 아래 "후속 2" 절). |
 | 3. 통합 순서 | 앞 단계 결함을 #18에서만 고친 곳이 2개예요. 그 밖에 중간 단계만 머지하면 dev가 쓸 수 없게 되는 경우도 있어요(#17). develop 머지는 dev 자동 배포와 Flyway 이전을 일으켜요. **모두 쌓은 뒤 develop에 한 번에 머지하기**를 권해요. |
 | 4. 검증 증거표 | 빠진 필수 검증 4개를 시험으로 채웠어요: 소켓 운영자 역할, 소켓 세션 만료, 공개 철회와 캐시, 500개 넘는 재접속. 스포일러 확인 창과 화면 드래그는 수동 확인 기록만 있어요(자동 시험 없음). |
 | 5. PNG와 공개 사진 | 화면에서는 공개 사진을 누구나 봐요. PNG 파일에 사진을 넣는 것은 멤버만 할 수 있고, 기본은 꺼져 있어요. 서버의 사진 권한은 그대로예요. |
@@ -158,7 +158,7 @@ select cc1_0.photo,cc1_0.photo_type,cc1_0.photo_version from character_card cc1_
 
 ### develop 머지와 dev 자동 배포
 
-- `.github/workflows/deploy.yml`은 develop에 push되고 `backend/**`, `frontend/**`, `deploy/**`, 워크플로 파일이 바뀌면 돌아요. → **#15(문서만)는 배포하지 않고, #16~#19는 머지할 때마다 dev에 배포해요.**
+- `.github/workflows/deploy.yml`은 develop에 push되고 `backend/**`, `frontend/**`, `deploy/**`, 워크플로 파일이 바뀌면 돌아요. → #16~#19는 머지할 때마다 dev에 배포해요. (고침: 여기에 "#15는 문서만이라 배포하지 않는다"고 적었지만 #15에는 `frontend/src/legal/*` 등 화면 파일이 있어서 실제로 배포가 돌았어요. 후속 2 절 참고)
 - 배포는 `deploy.sh dev`: 새 백엔드로 바꾸기 **직전에** `pg_dump`로 서버 디스크 `backups/`에 한 벌 남기고(최근 5개만), 새 백엔드가 켜지면서 Flyway가 바로 이전해요 (#16 V2, #17 V3, #18 V4, #19 V5).
 - 같은 브랜치 배포는 `concurrency`로 하나씩 돌고, 기다리는 것이 여럿이면 GitHub가 가장 최근 것만 남겨요. 빨리 이어서 머지하면 중간 배포가 건너뛰어질 수 있어요(그래도 Flyway는 남은 이전을 한 번에 돌려요).
 - 되돌리기는 **DB 복원뿐이에요.** Flyway 이전은 앞으로만 가요. #16 전 이미지(develop, `ddl-auto=update`)를 이전된 DB에 다시 켜면 옛 `work_id` 칸을 빈 채로 다시 만들어서 시점·소속이 작품과 끊긴 것처럼 보여요. 이미지만 되돌리지 말고 덤프로 복원해야 해요.
@@ -216,11 +216,12 @@ select cc1_0.photo,cc1_0.photo_type,cc1_0.photo_version from character_card cc1_
 | 항목 | 증거 |
 |---|---|
 | 비공개로 돌리면 작품 페이지·brief·사진에서 바로 빠짐 | 자동 `ShareTest.publicMapOnWorkPageShowsOnlySnapshotNames` |
-| **공개 사진 `max-age=60, public` → 비공개로 돌리면 비회원·비멤버·운영자는 (예전 ETag를 들고 와도) 사진·시점 404, 멤버는 `no-cache, private`. 신고로 내림도 같음** | **자동 `AccessTest.withdrawingPublicStopsPhotoAndCache` (새로 더함)** |
+| 사진은 공개여도 `no-cache, private` (후속 2에서 `max-age=60, public`을 없앰). 비공개로 돌리면 비회원·비멤버·운영자는 예전 ETag를 들고 와도 사진·시점 404, 멤버는 같은 ETag로 304. 신고로 내림도 같음 | 자동 `AccessTest.withdrawingPublicStopsPhotoAndCache` (후속 2에서 고침) |
 | 비공개 사진 ETag/304, 비공개로 바뀐 뒤 같은 ETag로 비회원 404 | 자동 `AccessTest.privatePhotoRevalidatesWithEtag` |
 | 신고로 내림 = 비공개처럼, 작성자 재공개 409 | 자동 `ShareTest.adminHideAndUnhide` |
 | 비공개로 돌려도 멤버 소켓은 유지 | 자동 `SocketTest.goingPrivateKeepsMembers` |
-| 공개를 거둔 뒤 브라우저·중간 캐시에 남은 사진 (최대 60초) | 정책으로 받아들인 한계 (정책 5장 "사진과 캐시"). 시험 없음 |
+| 관계도·시점·brief·홈 JSON은 `no-store`, ETag 없음 | 자동 `AccessTest.permissionScopedJsonIsNotStored` (후속 2) |
+| 이미 내려받은 사진·이미지 파일 | 회수할 수 없음 (정책 5장 "사진과 캐시"). 시험 없음 |
 
 ### 스포일러 확인 창
 
@@ -295,8 +296,8 @@ select cc1_0.photo,cc1_0.photo_type,cc1_0.photo_version from character_card cc1_
 ## 남은 위험
 
 1. **호스트 메모리는 조건부예요.** OS 몫·스왑·ARM을 재지 못했어요. 컨테이너 상한 합계(1920MiB)가 OS 몫과 합쳐 2GiB를 넘어서, 둘 다 바쁠 때 스왑을 쓸 수 있어요.
-2. **시점 보기가 모든 카드 사진을 읽어요.** 사진 상한 2MB와 카드 수 무제한이 겹치면, 공개 관계도 하나로 메모리를 크게 쓰게 만들 수 있어요.
-3. 사진 올리기 요청 본문에 상한이 없어요 (로그인한 멤버만 할 수 있어요).
+2. ~~시점 보기가 모든 카드 사진을 읽어요.~~ 후속 2에서 고쳤어요 (카드 엔티티에서 사진 바이트를 뺌).
+3. ~~사진 올리기 요청 본문에 상한이 없어요.~~ 후속 2에서 앱·Caddy 모두 상한을 걸었어요 ([body-limit.md](body-limit.md)).
 4. 중간 단계만 develop에 머지하면 dev를 쓸 수 없거나(#17) 덮어쓰기가 생겨요(#18). 되돌리기는 DB 복원뿐이에요.
 5. 스포일러 확인 창과 화면 드래그, PNG 저장 창은 자동 시험이 없어요 (수동 기록만).
 6. 이전 단계에서 넘어온 것: SES 도메인 인증, 약관·개인정보처리방침 법률 검토, 권리자 신고 연락처.
@@ -307,5 +308,119 @@ select cc1_0.photo,cc1_0.photo_type,cc1_0.photo_version from character_card cc1_
 2. **머지 전 dev 백업**: `backup.sh`를 한 번 돌릴지, 최근 S3 백업 확인으로 갈음할지
 3. **서버 크기**: 배포 뒤 `free -m`·`docker stats`로 조건을 확인하고 t4g.small 유지 / 미리 t4g.medium(월 +$15.18) / dev를 다른 곳으로
 4. **사진 상한**: 2MB 그대로 / 화면이 만드는 크기에 맞춰 낮추기(예: 300KB, 한 줄 수정) — 공개 전에 정하기를 권해요
-5. **시점 보기의 사진 읽기**: 공개 전에 `card_photo` 표로 떼기(Flyway V6) / 공개 뒤 다음 단계로
-6. **요청 본문 상한** (Caddy `request_body`): 다음 배포 설정 변경에 넣을지
+5. ~~시점 보기의 사진 읽기~~: 후속 2에서 표를 떼지 않고 고쳤어요.
+6. ~~요청 본문 상한~~: 후속 2에서 `Caddyfile`과 앱에 넣었어요. dev에는 다음 배포 때 들어가요.
+
+---
+
+## 후속 2: 공개 준비 보완 (2026-12-09 오후)
+
+브랜치 `signup/6-hardening`(develop `2833e8f`에서 시작), PR은 아래 "고친 PR과 커밋"에 적어요. 머지·배포는 하지 않았고, 운영·dev 서버·데이터·설정과 유료 자원은 건드리지 않았어요.
+
+### 1. 통합: 스택은 이미 develop에 머지돼 있었어요
+
+이 작업을 시작했을 때(06:10Z) #15~#19는 이미 저장소 주인 계정으로 develop에 하나씩 머지돼 있었어요. 위 3절의 "위에서부터 합쳐 한 번에" 안은 쓰이지 않았어요. 그래서 이 절은 **실제로 일어난 일의 기록**이에요.
+
+| PR | 머지 때 base | head 브랜치 / 커밋 | develop 머지 커밋 | 머지 시각 (UTC) | 그 머지의 diff |
+|---|---|---|---|---|---|
+| #15 | develop | `signup/1-policy` `152a2ac` | `ceb52fb` | 06:02:02 | 12파일 +496 −120 |
+| #16 | develop | `signup/2-flyway` `3183e0f` | `0e8ff4d` | 06:02:16 | 56파일 +1631 −310 |
+| #17 | develop | `signup/3-account` `319a522` | `fed7e93` | 06:02:35 | 56파일 +2819 −63 |
+| #18 | develop | `signup/4-share` `4c6eaff` | `ac2f901` | 06:02:52 | 81파일 +4170 −349 |
+| #19 | develop | `signup/5-realtime` `a667dcb` | `3d304df` | 06:03:09 | 74파일 +4609 −675 |
+
+- 스택 전체 (develop `4d78708` → `3d304df`): **187파일, +13,274 −1,066줄**. 그 뒤 #20(문서·디자인, `2833e8f`)이 머지됐어요.
+- 모두 합친 상태의 CI: #19 head `a667dcb`(= 1~5단계 모두 포함)에서 백엔드·프론트 통과 ([실행 48240585024](https://github.com/Choi-jae-min/character-map/actions/runs/48240585024)). 이번 PR의 CI는 develop 최신 + 이번 수정 전체 상태에서 돌아요 (아래).
+- 자동 배포 조건 (`deploy.yml`):
+  - 경로 필터: develop push 중 `backend/**`, `frontend/**`, `deploy/**`, `.github/workflows/deploy.yml`이 바뀐 것, 또는 손으로 `workflow_dispatch`.
+  - `concurrency: group deploy-${ref_name}`, `cancel-in-progress: false` → 돌고 있는 배포는 끊지 않지만, 기다리는 것은 **가장 최근 하나만** 남고 나머지는 취소돼요.
+- 실제로 돈 배포:
+
+| 실행 | 커밋 | 결과 |
+|---|---|---|
+| [48240538179](https://github.com/Choi-jae-min/character-map/actions/runs/48240538179) | `ceb52fb` (#15) | 성공. #15에 화면 파일(`frontend/src/legal/*`, `router.tsx` 등)이 있어서 돌았어요 (3절의 "#15는 배포 안 함"은 틀렸어요) |
+| 48240569141 / 48240606697 / 48240641640 | `0e8ff4d` / `fed7e93` / `ac2f901` | 취소 (기다리는 중 새 배포가 들어와서) |
+| [48240680127](https://github.com/Choi-jae-min/character-map/actions/runs/48240680127) | `3d304df` (#19) | 성공 (06:04:21~06:08:12). dev는 1~5단계 전체 이미지로 켜졌고, Flyway V2~V5가 이 한 번에 돌았을 거예요 |
+
+- #20은 문서만이라 배포가 돌지 않았어요.
+- **이번 PR을 develop에 머지하면 dev 배포가 한 번 더 돌아요** (`backend/**`, `deploy/**`가 바뀜). Flyway 이전 파일은 없어요(V6 없음). 최종 승인은 사용자가 해요.
+- 3절 "머지 전에 할 일"(서버 밖 백업, Parameter Store 값)은 머지가 먼저 일어나서 확인하지 못했어요. dev가 지금 제대로 도는지는 서버를 건드리지 않는 조건이라 이 작업에서 보지 않았어요 → 사용자가 확인해 주세요.
+
+### 2. 사진 bytea를 메타데이터 조회에서 빼기
+
+- 원인: `CharacterCard.photo`에 `@Basic(fetch = LAZY)`가 있었지만 Hibernate 바이트코드 보강이 없어 듣지 않았어요. 카드를 읽는 **모든** 길(시점 상세, 홈의 인물 수, 연산 적용, 소속 지우기, 시점 복사…)이 사진 bytea까지 select했어요.
+- 고침 (최소): 카드 엔티티에서 `photo` 필드를 뺐어요. DB 칸(`character_card.photo`)은 그대로라 **이전 파일(Flyway)이 없어요.** `ddl-auto=validate`는 엔티티에 없는 칸을 문제 삼지 않아요.
+  - 메타데이터(`photoType`, `photoVersion`)는 엔티티에 남아요. `photoType`이 있으면 사진이 있어요(지울 때 함께 비움).
+  - 바이트는 `CardPhotos`(JDBC)로만: 한 장 읽기(`meta` → ETag 비교 → 필요할 때만 `bytes`), 쓰기, 시점 복사(DB 안에서 `update … set photo = (select …)`, 앱 메모리로 꺼내지 않음).
+  - 별도 표(`card_photo`)로 떼지 않았어요. 필드를 빼는 것만으로 목표(메타데이터 조회에서 photo 칸 select 없음)를 이뤘기 때문이에요.
+- 시점 응답의 카드: `photoVersion`, `hasPhoto`, `photoUrl`(`/api/snapshots/{id}/photo?name=…&v=…`)만. 사진은 그 주소로 한 장씩 받아요.
+- 304일 때는 사진 바이트를 DB에서 읽지 않아요 (`CardController.photo`: 권한 → 메타 → ETag → 바이트).
+
+시험:
+
+| 시험 | 내용 |
+|---|---|
+| `PhotoMetaSqlTest.metadataReadsNeverSelectPhoto` (H2) | 카드 100장(각 20KB 사진). 시점 상세, 관계도, brief, 홈(로그인·비회원), 작품 목록, 작품 페이지, 소켓 replay(`OpService.since`), 카드 연산 동안 Hibernate가 보낸 SQL 전부에서 `photo` 칸을 고르는 select가 0개. 카드 표는 읽음. 응답에 `hasPhoto`·`photoVersion`·`photoUrl`이 있고 `photo`는 없음 |
+| `PhotoMetaSqlTest.copyingSnapshotKeepsPhotosWithoutReadingThem` | 시점 복사 중 photo select 0개, 복사본의 사진 바이트가 원본과 같음 |
+| `PhotoMetaSqlPostgresTest` (Postgres 16, Testcontainers) | 위 두 시험을 **카드 100장 × 1,990,000바이트**(2MB 한도 바로 아래, 약 199MB)로. SQL은 Hibernate가 아니라 **DB 서버 로그**(`log_statement=all`)에서 읽어서, 앱이 JDBC로 보낸 것까지 모두 봐요 |
+| `PhotoReadTest.photoReadsOnlyThatCard` | 사진 한 장 줄 때 카드 엔티티·카드 목록을 읽지 않음 (그대로 통과) |
+
+Postgres 서버 로그에서 (시점 상세 등 메타데이터 조회 중, 179문장 가운데 카드 표를 읽는 것):
+
+```
+select c1_0.snapshot_id,c1_0.id,c1_0.badges,c1_0.description,c1_0.main_override,c1_0.name,c1_0.photo_type,c1_0.photo_version,c1_0.rev,c1_0.x,c1_0.y from character_card c1_0 where c1_0.snapshot_id=$1
+```
+
+고치기 전에는 같은 select에 `c1_0.photo`가 들어 있었어요 (위 2절 "무엇을 읽고 있었나"의 SQL 로그). 그래서 카드 100장이면 사진 약 199MB를 한 요청에서 꺼냈어요.
+
+### 3. 요청 본문 크기 상한
+
+자세한 근거와 결과는 [body-limit.md](body-limit.md).
+
+- 사진은 **raw body**(이미지 바이트 그대로, multipart·base64 아님) → 앱·Caddy 모두 2,000,000바이트. 그 밖은 64KiB (가장 큰 정상 JSON은 약 12KB).
+- 앱 `BodyLimit` 필터: Content-Length가 크면 읽지 않고 413, chunked는 스트림이 상한 + 1바이트에서 멈추고 413. 보안 필터보다 먼저.
+- Caddy `deploy/caddy/Caddyfile`의 `body_limits`: 같은 값. 로컬 compose로 확인.
+- 자동 시험 `BodyLimitTest` 6개 (2,000,000 경계 통과, chunked 경계 통과, 2,000,001 → 413, Content-Length 500MB 본문 없이 → 3초 안에 413, chunked 초과 → 413, 가장 큰 정상 연산 통과).
+
+### 4. 공개 철회 뒤 캐시
+
+- 고른 것: 사진은 **`private, no-cache` + ETag**, JSON(관계도·시점·brief·홈)은 **`no-store`**(Spring Security 기본 `no-cache, no-store, max-age=0, must-revalidate`).
+  - 사진을 no-store로 하지 않은 이유: 한 장에 2MB까지라 볼 때마다 다시 받으면 비싸요. no-cache도 쓸 때마다 서버를 거치므로 철회는 바로 반영돼요.
+  - JSON은 작고 실시간으로 자주 바뀌어서 재검증 이득이 없어요.
+- 권한 확인(`guard.readSnapshot`)이 ETag 비교보다 먼저예요.
+- 정책 5장 "사진과 캐시"를 고쳤어요: 공유 캐시에 남기지 않음, 이미 내려받은 것은 회수할 수 없음.
+
+| 시험 | 확인한 것 |
+|---|---|
+| `AccessTest.withdrawingPublicStopsPhotoAndCache` | 공개 중: 비회원 200 `no-cache, private`, 같은 ETag로 304. 비공개로 돌린 뒤 If-None-Match: 비회원·비멤버·운영자 **404**(ETag 없음), 작성자·공동작업자 **304**(`no-cache, private`, 같은 ETag). 신고로 내림도 같음 |
+| `AccessTest.permissionScopedJsonIsNotStored` | 관계도·brief·시점·홈: `no-store` 있음, `public` 없음, ETag 없음 |
+| `AccessTest.publicMap`, `ShareTest.publicMapOnWorkPageShowsOnlySnapshotNames` | 공개 사진도 `no-cache, private` |
+| 로컬 compose curl | 시점 JSON `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`, 사진 `no-cache, private` + `ETag: "p2-9-2"` |
+
+### 5. 호스트 용량과 PNG
+
+- 호스트 결론은 **조건부 그대로**예요. 배포 뒤 서버에서 읽기만 해서 재는 체크리스트를 [host-checklist.md](host-checklist.md)에 만들었어요 (`free -m`, `vmstat` si/so, `docker stats`, CloudWatch CPU·CPUCreditBalance, p95, 함께 보는 표). 유료 증설은 사용자가 정해요.
+- PNG 정책은 정책 5장 "이미지 내보내기"에 지금 동작을 적었어요: 화면에서는 공개 사진을 누구나 봄, PNG에 사진 넣기는 멤버만·기본 꺼짐, 비멤버는 사진 없이 저장.
+
+### 고친 PR과 커밋, CI
+
+PR [#22](https://github.com/Choi-jae-min/character-map/pull/22) (`signup/6-hardening` → develop, 머지하지 않음)
+
+| 커밋 | 바꾼 것 |
+|---|---|
+| `43deced` | 사진 바이트를 카드 엔티티에서 빼기, `CardPhotos`, 카드 응답 `hasPhoto`·`photoUrl`, 사진 `private, no-cache`, 시험 (`PhotoMetaSqlTest`, `PhotoMetaSqlPostgresTest`, `AccessTest`) |
+| `28cc8f9` | 요청 본문 상한 (`BodyLimit`, `ApiExceptionHandler` 413, `Caddyfile`, `BodyLimitTest`, `body-limit.md`) |
+| `82bfeda` | 문서 (정책 "사진과 캐시"·PNG, `host-checklist.md`, 이 절, openapi) |
+
+- `43deced`는 혼자서는 컴파일되지 않아요(`OpService`가 다음 커밋의 `BodyLimit.PHOTO_MAX`를 씀). 브랜치 끝(`82bfeda`)에서는 빌드·시험이 모두 통과해요.
+- 로컬: `cd backend && ./gradlew build` → **96개 통과**, 실패 0, 건너뜀 0 (Testcontainers Postgres 시험 포함. 전에는 85개)
+- CI (`82bfeda`, develop 최신 + 이번 수정 전체): 백엔드 빌드·테스트 통과(1분 17초), 프론트 빌드 통과 — [실행 48243991269](https://github.com/Choi-jae-min/character-map/actions/runs/48243991269)
+
+### 남은 위험 (후속 2 뒤)
+
+1. 스택이 승인 절차 없이 이미 develop에 머지·dev 배포됐어요. 머지 전 백업·Parameter Store 확인을 했는지 이 작업에서는 알 수 없어요.
+2. 운영 사이트 Caddy 설정(`deploy.sh`가 만드는 `prod-site.caddy`)에는 본문 상한이 아직 없어요. 앱이 같은 값으로 막지만, 운영을 열 때 `import body_limits`를 넣어야 해요.
+3. 호스트 메모리·CPU는 여전히 조건부예요. 실측은 배포 뒤 체크리스트로.
+4. 이미 내려받은 공개 사진·PNG는 회수할 수 없어요 (정책으로 받아들인 한계).
+5. 스포일러 확인 창, 화면 드래그, PNG 저장 창은 여전히 자동 시험이 없어요.
+6. 사진 바이트는 여전히 `character_card` 행 안에 있어요. 행을 고칠 때(위치 이동 등) Postgres가 행을 새로 쓰지만, bytea는 TOAST로 따로 저장돼서 바뀌지 않은 사진은 다시 쓰지 않아요.

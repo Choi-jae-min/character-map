@@ -1,6 +1,6 @@
 package com.example.charactermap.service;
 
-import com.example.charactermap.repository.SnapshotRepository;
+import com.example.charactermap.repository.CardPhotos;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,23 +10,23 @@ import java.util.Optional;
 @Service
 @Transactional
 public class CardService {
-    private final SnapshotRepository snapshots;
+    private final CardPhotos photos;
 
-    public CardService(SnapshotRepository snapshots) {
-        this.snapshots = snapshots;
+    public CardService(CardPhotos photos) {
+        this.photos = photos;
     }
 
-    public record Photo(byte[] bytes, String type, int version) {}
+    /** 사진 정보. 바이트는 bytes()로 따로 (304일 때는 읽지 않는다). */
+    public record Photo(long cardId, String type, int version) {}
 
+    // 시점의 카드를 읽지 않고 그 인물의 사진 칸만 읽는다 (카드 엔티티에는 photo 칸이 없다).
     @Transactional(readOnly = true)
     public Optional<Photo> photo(Long snapshotId, String name) {
-        // 시점의 카드를 통째로 읽지 않고 그 인물의 사진 칸만 읽는다 (Hibernate 바이트코드 보강이 없어 @Basic(LAZY)는 듣지 않는다).
-        return snapshots.photoOf(snapshotId, name)
-                .map(p -> new Photo(p.getPhoto(), p.getPhotoType(), p.getPhotoVersion()));
+        return photos.meta(snapshotId, name).map(p -> new Photo(p.cardId(), p.type(), p.version()));
     }
 
     @Transactional(readOnly = true)
-    public boolean isPublic(Long snapshotId) {
-        return snapshots.getOrThrow(snapshotId).getMap().isOpen();
+    public Optional<byte[]> bytes(Photo photo) {
+        return photos.bytes(photo.cardId());
     }
 }

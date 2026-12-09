@@ -172,7 +172,7 @@ class ShareTest extends ApiTest {
                 .andExpect(jsonPath("$.role").value("viewer")).andExpect(jsonPath("$.snapshots[1].episode").value(120)).andReturn());
         assertThat(brief).doesNotContain("affiliations");
         mvc.perform(get("/api/snapshots/" + snapId + "/photo").param("name", "가"))
-                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("public")));
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-cache, private"));
         // 비공개로 돌리면 바로 빠진다 (사진 포함)
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"private\"}").session(ownerS).with(csrf())).andExpect(status().isOk());
         mvc.perform(get("/api/works/" + workId + "/maps")).andExpect(jsonPath("$.maps", hasSize(0)));

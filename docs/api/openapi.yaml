@@ -421,19 +421,21 @@ paths:
     get:
       security: [ {}, { session: [] } ]
       tags: [cards]
-      summary: 카드 사진
+      summary: 카드 사진 (Cache-Control private, no-cache + ETag. 권한 확인 뒤에만 If-None-Match를 비교해서 304)
       responses:
         '200': { description: 사진, content: { image/*: { schema: { type: string, format: binary } } } }
-        '404': { description: 사진 없음 }
+        '304': { description: 바뀌지 않음 (볼 수 있는 사람에게만) }
+        '404': { description: 사진 없음, 또는 볼 수 없음 }
     put:
       tags: [cards]
-      summary: 카드 사진 올리기 (2MB까지, image/*). 연산 기록(photo.set)과 실시간 알림도 남겨요.
+      summary: 카드 사진 올리기 (본문은 이미지 바이트 그대로, 2,000,000바이트까지, image/*). 연산 기록(photo.set)과 실시간 알림도 남겨요.
       requestBody:
         required: true
         content: { image/*: { schema: { type: string, format: binary } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, properties: { photoVersion: { type: integer } } } } } }
         '400': { $ref: '#/components/responses/Problem' }
+        '413': { description: 본문이 2,000,000바이트를 넘음 (code TOO_LARGE). 다른 API는 64KiB를 넘으면 413 }
     delete:
       tags: [cards]
       summary: 카드 사진 지우기 (photo.delete 알림)
@@ -519,7 +521,9 @@ components:
         badges: { type: [string, 'null'] }
         main: { type: [boolean, 'null'] }
         affiliations: { type: array, items: { type: integer, format: int64 } }
-        photoVersion: { type: [integer, 'null'] }
+        photoVersion: { type: [integer, 'null'], description: 사진 번호. 사진이 없으면 null }
+        hasPhoto: { type: boolean }
+        photoUrl: { type: [string, 'null'], description: '사진을 따로 받을 주소 (/api/snapshots/{id}/photo?name=…&v=…). 응답에 사진 바이트는 넣지 않아요' }
     Affiliation:
       type: object
       properties: { id: { type: integer, format: int64 }, rev: { type: integer, format: int64 }, name: { type: string } }
