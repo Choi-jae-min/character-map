@@ -88,12 +88,8 @@ class HomeAndWorkTest {
     }
 
     @Test
-    void updateChangesOnlySentFields() {
-        WorkInfo w = workService.create("달빛 정원", "로맨스");
-        assertThat(workService.update(w.id(), null, "판타지").title()).isEqualTo("달빛 정원");
-        assertThat(workService.update(w.id(), "달빛 정원의 계약", null).genre()).isEqualTo("판타지");
-        assertThat(workService.update(w.id(), null, "").genre()).isNull();
-        assertThatThrownBy(() -> workService.update(w.id(), " ", null)).isInstanceOf(BadRequestException.class);
+    void blankTitleIsRejected() {
+        assertThatThrownBy(() -> workService.create(" ", null)).isInstanceOf(BadRequestException.class);
     }
 
     @Test

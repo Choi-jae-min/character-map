@@ -14,7 +14,6 @@ public final class Requests {
     public record CreateWork(@NotBlank String title, @Size(max = 40) String genre) {}
 
     /** 작품 고치기. 보낸 칸만 바꾼다. title은 비울 수 없고, genre를 ""로 보내면 장르를 지운다. */
-    public record UpdateWork(String title, @Size(max = 40) String genre) {}
 
     /** 새 관계도. 작품을 먼저 고르거나 만든 뒤 그 작품 id로 만든다. */
     public record CreateMap(@NotNull Long workId) {}

@@ -85,15 +85,4 @@ public class WorkService {
     public WorkInfo get(Long id) {
         return WorkInfo.of(works.getOrThrow(id));
     }
-
-    /** 보낸 칸만 바꾼다. genre ""는 장르 지우기. */
-    public WorkInfo update(Long id, String title, String genre) {
-        Work w = works.getOrThrow(id);
-        if (title != null) {
-            if (title.isBlank()) throw new BadRequestException("작품 이름을 비울 수 없어요.");
-            w.setTitle(title.strip());
-        }
-        if (genre != null) w.setGenre(genre);
-        return WorkInfo.of(w);
-    }
 }

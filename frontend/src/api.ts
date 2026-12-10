@@ -68,9 +68,7 @@ export const api = {
   home: () => call<HomeData>('GET', '/api/home'),
   works: (q?: string) => call<WorkSummary[]>('GET', q?.trim() ? `/api/works?q=${encodeURIComponent(q.trim())}` : '/api/works'),
   createWork: (title: string, genre?: string | null) => call<WorkInfo>('POST', '/api/works', { title, genre: genre?.trim() || null }),
-  renameWork: (id: number, title: string) => call<WorkInfo>('PATCH', `/api/works/${id}`, { title }),
   /** 장르 바꾸기. 빈 글자면 장르를 지운다. */
-  setGenre: (id: number, genre: string) => call<WorkInfo>('PATCH', `/api/works/${id}`, { genre: genre.trim() }),
 
   /** 작품 페이지 (전체 공개 관계도, 시점 이름·회차만) */
   workPage: (id: number) => call<WorkPage>('GET', `/api/works/${id}/maps`),

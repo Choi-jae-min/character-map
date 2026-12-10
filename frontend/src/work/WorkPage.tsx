@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, snapLabel } from '../api'
 import { errText } from '../account/AuthCard'
 import { loginPath, useSession } from '../account/session'
@@ -59,7 +59,6 @@ export function WorkPage({ workId }: { workId: number }) {
                 이 작품으로 새 관계도 만들기{!user && ' (로그인)'}
               </button>
             </div>
-            {user?.admin && <AdminEdit page={page} onSaved={setPage} />}
             <section aria-labelledby="open-title" className="home-sec">
               <div className="sec-title">
                 <h2 id="open-title">공개 관계도 {page.maps.length}개</h2>
@@ -103,40 +102,5 @@ function MapRows({ items }: { items: Page['maps'] }) {
         )
       })}
     </ul>
-  )
-}
-
-/** 공용 작품 정보는 운영자만 고친다 (정책 6장). */
-function AdminEdit({ page, onSaved }: { page: Page; onSaved: (p: Page) => void }) {
-  const [title, setTitle] = useState(page.work.title)
-  const [genre, setGenre] = useState(page.work.genre ?? '')
-  const [msg, setMsg] = useState<string | null>(null)
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    try {
-      const w = await api.renameWork(page.work.id, title.trim())
-      const g = await api.setGenre(w.id, genre)
-      onSaved({ ...page, work: g })
-      setMsg('고쳤어요.')
-    } catch (err) {
-      setMsg(errText(err))
-    }
-  }
-  return (
-    <form className="admin-edit" onSubmit={save}>
-      <b>운영자: 공용 작품 정보</b>
-      <label>
-        <span className="mute small">작품 이름</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label>
-        <span className="mute small">장르</span>
-        <input value={genre} maxLength={40} onChange={(e) => setGenre(e.target.value)} />
-      </label>
-      <button type="submit" className="primary" disabled={!title.trim()}>
-        저장
-      </button>
-      {msg && <span role="status">{msg}</span>}
-    </form>
   )
 }

@@ -1,9 +1,7 @@
 package com.example.charactermap.web;
 
-import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.Requests.CreateWork;
-import com.example.charactermap.web.dto.Requests.UpdateWork;
 import com.example.charactermap.web.dto.WorkInfo;
 import com.example.charactermap.web.dto.WorkPage;
 import com.example.charactermap.web.dto.WorkSummary;
@@ -13,7 +11,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** 공용 작품 정보 (정책 6장): 누구나 찾고, 회원은 등록하고, 고치기는 운영자만. */
+/**
+ * 작품 정보 (정책 6장): 누구나 찾고, 회원은 등록한다. 같은 이름이어도 만들 때마다 따로인 작품이다.
+ * 고치는 API는 없다. 운영자도 고칠 수 없고, 문제가 있으면 강제 삭제(/api/admin)만 한다 (2026-12-10 결정).
+ */
 @RestController
 @RequestMapping("/api/works")
 public class WorkController {
@@ -44,11 +45,5 @@ public class WorkController {
     @GetMapping("/{id}/maps")
     public WorkPage page(@PathVariable Long id) {
         return works.page(id);
-    }
-
-    @PatchMapping("/{id}")
-    public WorkInfo update(@PathVariable Long id, @Valid @RequestBody UpdateWork body) {
-        AccessGuard.requireAdmin();
-        return works.update(id, body.title(), body.genre());
     }
 }
