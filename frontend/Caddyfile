@@ -1,4 +1,4 @@
-# 화면 전용 컨테이너 안의 설정. HTTPS·잠금은 앞단 Caddy가 맡는다.
+# 화면 전용 컨테이너 안의 설정. HTTPS는 앞단 Caddy가 맡는다 (입구 비밀번호는 두지 않는다).
 {
 	admin off
 	auto_https off

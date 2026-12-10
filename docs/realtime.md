@@ -25,7 +25,7 @@
 | `position.set / clear` | 카드 위치 하나 / 시점 전체 자동 배치 |
 | `affiliation.add / update / delete` | 소속 (모든 시점에 반영) |
 | `snapshot.add / update` | 시점 만들기(복사) / 이름·회차 |
-| `photo.set / photo.delete` | 사진 올리기·지우기 (`PUT/DELETE /api/snapshots/{id}/photo`가 연산으로 기록) |
+| `photo.set / photo.delete` | 사진 올리기·지우기 (`PUT/DELETE /api/snapshots/{id}/photo`가 연산으로 기록). 운영자 강제 삭제(`DELETE /api/admin/cards/{id}/photo`)도 `photo.delete`로 남아 열린 화면에 바로 반영돼요 (`by`는 운영자 아이디) |
 
 - **고정 ID**: 줄마다 서버가 준 id로 가리켜요. 글 전체를 통째로 저장하지 않아요.
 - **줄마다 rev**: `update`·`delete`는 내가 본 `rev`를 보내요. 그사이 남이 고쳤으면 `409 CONFLICT` `{detail: "○○님이 방금 이 줄을 고쳤어요.", by, mine, theirs}`. 화면은 남의 것을 먼저 보여 주고 "내 것으로 바꾸기"를 고르면 새 rev로 다시 보내요.
@@ -39,7 +39,9 @@
 
 1. `Origin`이 `APP_BASE_URL`과 같아야 해요 (다른 사이트에서 로그인 쿠키로 붙지 못하게).
 2. 로그인 세션이 있어야 해요 (없으면 401).
-3. 그 관계도의 멤버여야 해요 (없는 관계도 404, 멤버가 아니면 403). 보기만 하는 사람은 연결하지 않아요.
+3. 그 관계도의 멤버(작성자·공동작업자)여야 해요 (없거나 볼 수 없는 관계도 404, 볼 수만 있으면 403). 보기만 하는 사람은 연결하지 않아요.
+   - 운영자도 멤버가 아니면 403이에요. 운영자는 모든 관계도를 볼 수 있지만 고치지 않아요 (POLICY 5장, 2026-12-10).
+   - 놓친 연산 받기(`GET /api/maps/{id}/ops?after=`, 소켓의 `hello`)도 같은 규칙이에요. 멤버에서 빠진 사람은 열린 연결이 4403으로 끊기고, 같은 로그인으로 다시 붙거나 받을 수 없어요.
 
 메시지:
 
@@ -68,7 +70,7 @@
 |---|---|---|
 | 4401 | 로그아웃, 세션 만료, 비밀번호 재설정, 탈퇴 | 로그인 상태를 다시 읽어요 |
 | 4403 | 멤버에서 빠짐, 스스로 나감, (멤버가 아닌 사람에게) 비공개로 바뀜 | "이 관계도를 고칠 수 없게 됐어요" → 내용을 비우고 읽기 전용 |
-| 4404 | 관계도 지움 (작성자 탈퇴 포함) | "관계도가 지워졌어요" |
+| 4404 | 관계도 지움 (작성자 탈퇴, 운영자 강제 삭제 포함) | "관계도가 지워졌어요" |
 
 `AccessChanged`, `AccountEnded` 이벤트와 세션 종료(`HttpSessionListener`)를 Hub가 받아서 끊어요. 이벤트는 커밋 뒤에 처리해요.
 
@@ -94,6 +96,6 @@
 
 ## 시험
 
-- `./gradlew test`: `live/OpTest`(연산·충돌·중복·rev), `live/OpRaceTest`·`OpRacePostgresTest`(동시에 저장해도 seq가 빠지거나 겹치지 않음, Postgres는 Testcontainers), `live/SocketTest`(핸드셰이크 Origin·세션·멤버, 알림, 끄는 위치 제한, 다시 연결, 멤버 제외·나가기·비공개(멤버는 그대로)·로그아웃·재설정·탈퇴·지우기로 끊기), `AccessTest`(권한 표).
+- `./gradlew test`: `access/RoleMatrixTest`(역할 6가지 × 공개 상태 × 모든 REST 길), `live/SocketTest.socketAndReplayFollowRoles`(같은 역할로 연결·hello·빠진 멤버), `live/OpTest`(연산·충돌·중복·rev), `live/OpRaceTest`·`OpRacePostgresTest`(동시에 저장해도 seq가 빠지거나 겹치지 않음, Postgres는 Testcontainers), `live/SocketTest`(핸드셰이크 Origin·세션·멤버, 알림, 끄는 위치 제한, 다시 연결, 멤버 제외·나가기·비공개(멤버는 그대로)·로그아웃·재설정·탈퇴·지우기로 끊기), `AccessTest`(권한 표).
 - Postman: `docs/api/stage5.postman_collection.json`.
 - 부하: [load/README.md](load/README.md).
