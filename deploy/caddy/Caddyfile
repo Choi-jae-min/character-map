@@ -19,8 +19,8 @@
 }
 
 {$DEV_HOST} {
-	# 로그인 기능이 생기기 전까지 dev는 비밀번호로 잠근다 (deploy.sh가 만든 파일).
-	import /etc/caddy-generated/dev-auth.caddy
+	# 입구 비밀번호(basic_auth)는 두지 않는다 (2026-12-10 결정). 공개 관계도는 비회원도 보고,
+	# 볼 수 있는지·고칠 수 있는지는 백엔드가 요청마다 정한다 (docs/POLICY.md 5장).
 	import body_limits
 	handle /api/* {
 		reverse_proxy backend-dev:8080

@@ -2,7 +2,7 @@
 # 서버(EC2)에서 실행: ./deploy.sh dev  또는  ./deploy.sh prod
 # 1) Parameter Store에서 비밀번호를 읽어 env/*.env 로 만든다
 # 2) Postgres를 켜고, 환경별 DB 사용자·데이터베이스가 없으면 만든다
-# 3) Caddy 설정(dev 잠금, 운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
+# 3) Caddy 설정(운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다 (입구 비밀번호는 두지 않는다)
 set -euo pipefail
 # cron·SSM에서 실행돼도 snap으로 깐 aws를 찾게
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
@@ -54,16 +54,12 @@ SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'role') WHERE NOT EXISTS (S
 SQL
 
 # Caddy 설정 조각 만들기
-if [[ "$ENV" == dev ]]; then
-  : "${BASIC_AUTH_USER:?/charactermap/dev/BASIC_AUTH_USER 가 없어요}"
-  : "${BASIC_AUTH_PASSWORD:?/charactermap/dev/BASIC_AUTH_PASSWORD 가 없어요}"
-  hash="$(docker run --rm caddy:2 caddy hash-password --plaintext "$BASIC_AUTH_PASSWORD")"
-  printf 'basic_auth {\n\t%s %s\n}\n' "$BASIC_AUTH_USER" "$hash" > env/caddy/dev-auth.caddy
-else
+# 예전 dev 입구 잠금(basic_auth) 파일이 남아 있으면 지운다. Caddyfile은 더 읽지 않는다.
+rm -f env/caddy/dev-auth.caddy
+if [[ "$ENV" == prod ]]; then
   : "${PROD_HOST:?/charactermap/shared/PROD_HOST 가 없어요}"
   printf '%s {\n\thandle /api/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle /ws/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle {\n\t\treverse_proxy web-prod:80\n\t}\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
 fi
-[[ -f env/caddy/dev-auth.caddy ]] || printf 'respond "dev 준비 중" 503\n' > env/caddy/dev-auth.caddy
 chmod 644 env/caddy/*.caddy; chmod 755 env/caddy
 
 # 새 백엔드가 켜질 때 Flyway가 표를 바꾸므로, 바꾸기 전 DB를 서버 디스크에 한 벌 남긴다 (최근 5개만).

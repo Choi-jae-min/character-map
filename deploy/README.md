@@ -6,7 +6,7 @@ develop에 머지되면 GitHub Actions가 백엔드 이미지를 만들어 EC2�
 ```
 GitHub Actions ──(백엔드·화면 이미지)──▶ ghcr.io ──▶ EC2
       └──(SSM Run Command: "deploy.sh dev")──▶ EC2  (22번 포트를 열 필요 없음)
-                                        ├─ caddy        :443  HTTPS, dev 비밀번호 잠금, /api·/ws → 백엔드 / 나머지 → 화면
+                                        ├─ caddy        :443  HTTPS, /api·/ws → 백엔드 / 나머지 → 화면
                                         ├─ web-dev      화면 (web-prod는 나중에)
                                         ├─ backend-dev  ← Parameter Store /charactermap/dev/
                                         ├─ backend-prod ← /charactermap/prod/ (나중에)
@@ -55,8 +55,6 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 | `/charactermap/shared/DEV_HOST` | String | `13-125-1-2.sslip.io` (IP의 점을 -로) 또는 내 도메인 |
 | `/charactermap/shared/BACKUP_BUCKET` | String | 3번 버킷 이름 |
 | `/charactermap/dev/DB_PASSWORD` | SecureString | dev DB 비밀번호 |
-| `/charactermap/dev/BASIC_AUTH_USER` | String | dev 잠금 아이디 |
-| `/charactermap/dev/BASIC_AUTH_PASSWORD` | SecureString | dev 잠금 비밀번호 |
 | `/charactermap/prod/DB_PASSWORD` | SecureString | 운영 DB 비밀번호 (나중에) |
 | `/charactermap/shared/PROD_HOST` | String | 운영 주소 (나중에) |
 | `/charactermap/{env}/ADMIN_USERNAME` | String | 운영자 아이디 (영문 소문자·숫자·밑줄 4~20자) |
@@ -89,6 +87,31 @@ Settings → Environments 에 `dev`, `prod`를 만들고, `prod`에는 "Required
 첫 배포 때 이미지가 ghcr.io에 처음 올라가는데, 처음엔 비공개라서 서버가 못 받아 실패해요.
 GitHub 내 프로필 → Packages → `character-map-backend` → Package settings → Change visibility → **Public**.
 그다음 Actions에서 "백엔드 배포"를 다시 실행하면 돼요. (저장소가 공개라 이미지도 공개해도 괜찮아요. 비밀번호는 이미지에 없어요)
+
+## 입구 비밀번호(basic_auth) 없애기: dev 반영 절차
+
+2026-12-10 결정으로 코드에서는 앞단 Caddy의 브라우저 비밀번호를 없앴어요 (`caddy/Caddyfile`, `deploy.sh`).
+공개 관계도는 비회원도 보고, 볼 수 있는지·고칠 수 있는지는 백엔드가 요청마다 정해요 ([POLICY.md](../docs/POLICY.md) 5장).
+**이 변경이 develop에 머지되면 다음 dev 배포에서 잠금이 풀려요.** 그래서 머지는 주인이 아래를 확인하고 정해요.
+
+1. 먼저 확인할 것 (머지 전)
+   - 같은 PR의 권한 시험이 CI에서 모두 통과 (`access/RoleMatrixTest`, `AccessTest`, `live/SocketTest`, `admin/*`).
+   - dev DB에 남은 관계도를 지울지 정했는지 (아래 "dev 데이터 지우기"). 잠금이 풀리면 비공개가 아닌 관계도는 누구나 봐요.
+2. 반영: develop에 머지 → "배포" 워크플로가 `deploy.sh dev`를 돌려요.
+   - `deploy.sh`는 예전 잠금 파일 `env/caddy/dev-auth.caddy`를 지우고, Caddyfile은 더 이상 그 파일을 읽지 않아요.
+   - Parameter Store의 `/charactermap/dev/BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`는 **되돌릴 때 쓰도록 바로 지우지 않아요.** 확인이 끝나고 1주쯤 뒤에 지워요.
+3. 확인 (비밀번호 없이, 내 컴퓨터에서)
+   ```
+   curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/            # 200 (예전: 401)
+   curl -s https://DEV_HOST/api/auth/me                                  # {"user":null,...}
+   curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/api/maps/<비공개 관계도 id>   # 404
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://DEV_HOST/api/maps/1/ops     # 401 또는 403 (CSRF)
+   ```
+   - 응답 머리글에 `WWW-Authenticate: Basic`이 없어야 해요 (`curl -sI https://DEV_HOST/`).
+   - 브라우저 시크릿 창에서 홈과 공개 관계도가 비밀번호 창 없이 열리는지 봐요.
+4. 되돌리기
+   - 이 PR의 Caddy·deploy.sh 커밋을 `git revert`해서 develop에 올리면 다음 배포가 잠금 파일을 다시 만들고 Caddy가 다시 읽어요 (Parameter Store 값이 남아 있어야 해요).
+   - 급할 때는 Actions에서 그 revert 커밋으로 "배포"를 다시 돌려요. 서버에 직접 들어가 고치지 않아요.
 
 ## DB 표 바꾸기 (Flyway)
 

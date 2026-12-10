@@ -90,7 +90,6 @@ URL=https://<사이트 주소>/api/maps/<공개 관계도 id>/brief
 for i in $(seq 30); do curl -s -o /dev/null -w '%{time_total}\n' "$URL"; sleep 1; done | sort -n | awk '{a[NR]=$1} END {print "p50", a[int(NR*0.5)], "p95", a[int(NR*0.95)]}'
 ```
 
-- dev는 비밀번호 잠금이 있어서 `-u 사용자:비밀번호`가 필요해요.
 - 같은 명령을 가만히 있을 때와 쓰는 동안 한 번씩 돌려 비교해요.
 
 | p95 | 판단 |
