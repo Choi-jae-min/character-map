@@ -140,7 +140,8 @@ class ShareTest extends ApiTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FULL"))
                 .andExpect(jsonPath("$.detail").value(containsString("정원이 찼어요")));
         // 꽉 차면 새 초대도 막는다
-        mvc.perform(json(post("/api/maps/" + mapId + "/invites"), "{\"email\":\"boss@example.com\"}").session(ownerS).with(csrf()))
+        mvc.perform(json(post("/api/maps/" + mapId + "/invites"), "{\"email\":\"" + member("late").getEmail() + "\"}")
+                        .session(ownerS).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FULL"));
         // 공동작업자는 다른 사람을 내보낼 수 없고 스스로 나갈 수 있다
         mvc.perform(delete("/api/maps/" + mapId + "/members/" + other.getId()).session(friendS).with(csrf())).andExpect(status().isForbidden());

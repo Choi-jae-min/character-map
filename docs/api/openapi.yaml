@@ -22,7 +22,7 @@ info:
       - 실시간 연결 `GET /ws/maps/{id}` (WebSocket): 작성자·공동작업자만. Origin(같은 주소나 화면 주소)과 로그인 세션을 확인해요. 아래 `/ws/maps/{id}` 설명 참고.
     - 0.6.0 (2026-12-10 주인 결정): 권한 정리와 운영자 강제 삭제.
       - 보기: 전체 공개는 비회원 포함 누구나, 비공개는 작성자·공동작업자만, **운영자는 모두**(role `admin`, 읽기만). 그 밖에는 404.
-      - 고치기(연산·사진·실시간 연결·놓친 연산 받기·멤버 목록): 작성자·공동작업자만. 운영자도 403. 공동 편집 정원 3명은 그대로.
+      - 고치기(연산·사진·실시간 연결·놓친 연산 받기·멤버 목록): 작성자·공동작업자만. 운영자는 작성자·공동작업자여도 403. 운영자 계정은 작품·관계도를 만들거나 초대 받지 않아요(403). 공동 편집 정원 3명은 그대로.
       - 운영자 쓰기는 강제 삭제뿐: `DELETE /api/admin/maps/{id}`, `/api/admin/cards/{id}/photo`, `/api/admin/works/{id}`. 사유 분류 `photo`·`name`·`copyright`와 사유 글이 꼭 필요해요.
         삭제 기록(`admin_removal`)은 읽기(`GET /api/admin/removals`)만 있어요. 없앤 것: `PATCH /api/works/{id}`, `POST /api/admin/maps/{id}/hide`·`unhide`.
       - 운영자 전용 로그인 `POST /api/auth/admin/login`. 운영자 계정은 `/api/auth/login`으로 못 들어오고(401 BAD_LOGIN), 회원은 운영자 입구로 못 들어와요.

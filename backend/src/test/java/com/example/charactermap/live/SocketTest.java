@@ -250,6 +250,25 @@ class SocketTest extends ApiTest {
         assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
     }
 
+    /** 운영자 계정이 작성자이거나 공동작업자여도 실시간 연결은 403 (운영자 역할이 먼저, 2026-12-10 결정). */
+    @Test
+    void adminWhoOwnsOrIsMemberCannotConnect() throws Exception {
+        Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
+        long[] ids = new long[2];
+        tx.executeWithoutResult(s -> {
+            RelMap own = new RelMap(works.save(new Work("운영자 작성")), admin);
+            own.addSnapshot("처음", "");
+            maps.save(own);
+            members.save(new MapMember(maps.getOrThrow(mapId), admin, 2));
+            ids[0] = own.getId();
+            ids[1] = mapId;
+        });
+        Browser b = new Browser().loginAdmin();
+        assertThat(b.refused(ORIGIN, ids[0])).isEqualTo(403);
+        assertThat(b.refused(ORIGIN, ids[1])).isEqualTo(403);
+        assertThat(b.call("GET", "/api/maps/" + ids[1] + "/ops?after=0", null).statusCode()).isEqualTo(403);
+    }
+
     /** 세션이 만료되면(7일, 서버가 지움) 그 세션의 연결이 4401로 끊기고 다시 붙지 못한다. */
     @Test
     void expiredSessionIsCutOff() throws Exception {

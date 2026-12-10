@@ -134,8 +134,9 @@ class AccessTest extends ApiTest {
     void sharedWorkInfo(Who who) throws Exception {
         long workId = maps.findById(mapId).orElseThrow().getWork().getId();
         mvc.perform(as(who, get("/api/works/" + workId))).andExpect(status().isOk());
-        // 작품 등록은 회원. 고치는 API는 없다: 운영자도 못 고친다 (2026-12-10 결정)
-        mvc.perform(as(who, json(post("/api/works"), "{\"title\":\"새 작품\"}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
+        // 작품 등록은 회원. 운영자 계정은 내용을 만들지 않는다 (2026-12-10 결정)
+        mvc.perform(as(who, json(post("/api/works"), "{\"title\":\"새 작품\"}")))
+                .andExpect(status().is(who == Who.ANON ? 401 : who == Who.ADMIN ? 403 : 201));
         mvc.perform(as(who, json(patch("/api/works/" + workId), "{\"genre\":\"무협\",\"title\":\"바뀜\"}")))
                 .andExpect(status().is(who == Who.ANON ? 401 : 405));
         mvc.perform(get("/api/works/" + workId)).andExpect(jsonPath("$.title").value("권한 시험")).andExpect(jsonPath("$.genre").doesNotExist());
@@ -145,7 +146,8 @@ class AccessTest extends ApiTest {
     @EnumSource(Who.class)
     void creatingMapNeedsLogin(Who who) throws Exception {
         long workId = maps.findById(mapId).orElseThrow().getWork().getId();
-        mvc.perform(as(who, json(post("/api/maps"), "{\"workId\":" + workId + "}"))).andExpect(status().is(who == Who.ANON ? 401 : 201));
+        mvc.perform(as(who, json(post("/api/maps"), "{\"workId\":" + workId + "}")))
+                .andExpect(status().is(who == Who.ANON ? 401 : who == Who.ADMIN ? 403 : 201));
     }
 
     /**

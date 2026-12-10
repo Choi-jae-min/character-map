@@ -1,5 +1,6 @@
 package com.example.charactermap.web;
 
+import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.Requests.CreateWork;
 import com.example.charactermap.web.dto.WorkInfo;
@@ -33,6 +34,7 @@ public class WorkController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WorkInfo create(@Valid @RequestBody CreateWork body) {
+        AccessGuard.requireNotAdmin();
         return works.create(body.title(), body.genre());
     }
 

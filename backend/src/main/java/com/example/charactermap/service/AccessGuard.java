@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * - 볼 수 없는 관계도는 있는지조차 알리지 않게 404
  * - 볼 수는 있지만 고칠 수 없으면 403, 비회원이 고치려 하면 401
  * - 운영자(ADMIN)는 모든 관계도를 볼 수 있지만 고칠 수는 없다. 운영자가 쓰는 건 강제 삭제(AdminService)뿐이다.
- *   운영자 계정이 그 관계도의 작성자·공동작업자이면 그 역할(OWNER·EDITOR)이 먼저다.
+ *   운영자 계정이 그 관계도의 작성자·공동작업자여도 운영자 역할이 먼저다: 고치기·연산·실시간 연결 모두 403.
  * 신고로 내린 관계도는 비공개처럼 동작한다 (9장).
  */
 @Component
@@ -45,9 +45,9 @@ public class AccessGuard {
 
     public Role role(RelMap m, Login login) {
         if (login != null) {
+            if (login.admin()) return Role.ADMIN; // 작성자·멤버여도 운영자는 읽기만
             if (m.getOwner().getId().equals(login.id())) return Role.OWNER;
             if (members.existsByMapIdAndAccountId(m.getId(), login.id())) return Role.EDITOR;
-            if (login.admin()) return Role.ADMIN;
         }
         return m.isOpen() ? Role.VIEWER : Role.NONE;
     }
@@ -91,6 +91,11 @@ public class AccessGuard {
     public Role editSnapshot(Long snapshotId) { return edit(mapOfSnapshot(snapshotId)); }
 
     public Role editAffiliation(Long affiliationId) { return edit(mapOfAffiliation(affiliationId)); }
+
+    /** 운영자 계정은 내용을 만들거나 고치지 않는다 (작품·관계도 만들기, 초대 받기 포함). */
+    public static void requireNotAdmin() {
+        if (CurrentUser.require().admin()) throw ApiError.forbidden("운영자 계정은 내용을 만들거나 고칠 수 없어요.");
+    }
 
     public static void requireAdmin() {
         if (!CurrentUser.require().admin()) throw ApiError.forbidden("운영자만 할 수 있어요.");

@@ -55,9 +55,11 @@ export function WorkPage({ workId }: { workId: number }) {
                 <h2>{page.work.title}</h2>
                 <span className="badge">{page.work.genre ?? ETC}</span>
               </div>
-              <button type="button" className="primary" onClick={create} disabled={busy}>
-                이 작품으로 새 관계도 만들기{!user && ' (로그인)'}
-              </button>
+              {!user?.admin && (
+                <button type="button" className="primary" onClick={create} disabled={busy}>
+                  이 작품으로 새 관계도 만들기{!user && ' (로그인)'}
+                </button>
+              )}
             </div>
             <section aria-labelledby="open-title" className="home-sec">
               <div className="sec-title">
