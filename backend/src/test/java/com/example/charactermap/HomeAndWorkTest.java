@@ -48,7 +48,7 @@ class HomeAndWorkTest {
     }
 
     private MapDetail newMap(String title, String genre, String snap) {
-        WorkInfo w = workService.create(title, genre);
+        WorkInfo w = workService.create(title, genre, admin.getId());
         return mapService.create(w.id(), admin.getId(), snap);
     }
 
@@ -89,7 +89,7 @@ class HomeAndWorkTest {
 
     @Test
     void blankTitleIsRejected() {
-        assertThatThrownBy(() -> workService.create(" ", null)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> workService.create(" ", null, admin.getId())).isInstanceOf(BadRequestException.class);
     }
 
     @Test

@@ -25,10 +25,18 @@ class MigrationTest {
     @Container
     static PostgreSQLContainer pg = new PostgreSQLContainer("postgres:16");
 
+    /** 같은 컨테이너를 쓰는 시험끼리 섞이지 않게 빈 스키마에서 시작한다. */
+    private static DataSource fresh() {
+        DataSource ds = new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
+        JdbcTemplate db = new JdbcTemplate(ds);
+        db.execute("DROP SCHEMA public CASCADE");
+        db.execute("CREATE SCHEMA public");
+        return ds;
+    }
+
     @Test
     void postgresLegacyDataMovesToMaps() {
-        DataSource ds = new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
-        check(ds, "postgresql");
+        check(fresh(), "postgresql");
     }
 
     static void check(DataSource ds, String vendor) {
@@ -66,5 +74,65 @@ class MigrationTest {
         assertThat(db.queryForObject("SELECT MAX(id) FROM map", Long.class)).isEqualTo(8L);
         db.update("INSERT INTO account (username, role, created_at) VALUES ('reader', 'USER', CURRENT_TIMESTAMP)");
         assertThat(db.queryForObject("SELECT id FROM account WHERE username = 'reader'", Long.class)).isEqualTo(2L);
+    }
+
+    @Test
+    void postgresSharedWorksAreSplitByMapOwner() {
+        splitShared(fresh(), "postgresql");
+    }
+
+    /**
+     * V8: 예전에 여러 회원의 관계도가 같이 가리키던 작품을 관계도 작성자마다 나눈다.
+     * 가장 먼저 만든 관계도의 작성자가 원래 작품의 주인, 다른 작성자는 같은 이름·장르의 새 작품으로 옮긴다.
+     * 관계도가 없던 작품은 주인이 비어 있다 (아무도 못 고침). 관계도·시점·숨김은 그대로.
+     */
+    static void splitShared(DataSource ds, String vendor) {
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).target("7").load().migrate();
+        JdbcTemplate db = new JdbcTemplate(ds);
+        db.update("INSERT INTO account (id, username, role, created_at) VALUES (51, 'alice', 'USER', CURRENT_TIMESTAMP)");
+        db.update("INSERT INTO account (id, username, role, created_at) VALUES (52, 'bob', 'USER', CURRENT_TIMESTAMP)");
+        db.update("INSERT INTO account (id, username, role, created_at) VALUES (53, 'carol', 'USER', CURRENT_TIMESTAMP)");
+        // 작품 40: 앨리스(관계도 101, 104), 밥(102, 103), 캐럴(105, 숨김). 작품 41: 밥만. 작품 42: 관계도 없음.
+        db.update("INSERT INTO work (id, title, genre, created_at) VALUES (40, '같이 쓰던 작품', '판타지', TIMESTAMP '2026-12-01 10:00:00')");
+        db.update("INSERT INTO work (id, title, created_at) VALUES (41, '밥 혼자', TIMESTAMP '2026-12-02 10:00:00')");
+        db.update("INSERT INTO work (id, title, created_at) VALUES (42, '관계도 없음', TIMESTAMP '2026-12-03 10:00:00')");
+        String map = "INSERT INTO map (id, work_id, owner_id, visibility, created_at, updated_at, version) VALUES (?, ?, ?, 'PUBLIC', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)";
+        db.update(map, 101, 40, 51);
+        db.update(map, 102, 40, 52);
+        db.update(map, 103, 40, 52);
+        db.update(map, 104, 40, 51);
+        db.update(map, 105, 40, 53);
+        db.update(map, 106, 41, 52);
+        db.update("UPDATE map SET hidden_at = CURRENT_TIMESTAMP, hidden_reason = '예전 신고' WHERE id = 105");
+
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).load().migrate();
+
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = 40", Long.class)).isEqualTo(51L);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = 41", Long.class)).isEqualTo(52L);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = 42", Long.class)).isNull();
+        // 앨리스 관계도는 그대로 40
+        assertThat(db.queryForList("SELECT id FROM map WHERE work_id = 40 ORDER BY id", Long.class)).containsExactly(101L, 104L);
+        // 밥·캐럴은 각자 새 작품 하나씩 (밥의 두 관계도는 같은 새 작품)
+        long bobWork = db.queryForObject("SELECT work_id FROM map WHERE id = 102", Long.class);
+        long carolWork = db.queryForObject("SELECT work_id FROM map WHERE id = 105", Long.class);
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 103", Long.class)).isEqualTo(bobWork);
+        assertThat(bobWork).isNotIn(40L, 41L, 42L);
+        assertThat(carolWork).isNotIn(40L, 41L, 42L, bobWork);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = ?", Long.class, bobWork)).isEqualTo(52L);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = ?", Long.class, carolWork)).isEqualTo(53L);
+        assertThat(db.queryForMap("SELECT title, genre FROM work WHERE id = ?", bobWork).values())
+                .containsExactly("같이 쓰던 작품", "판타지");
+        // 밥 혼자 쓰던 작품은 그대로
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 106", Long.class)).isEqualTo(41L);
+        // 모든 관계도: 작품 주인 = 관계도 작성자 (새는 권한 없음)
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM map m JOIN work w ON w.id = m.work_id WHERE w.owner_id <> m.owner_id",
+                Long.class)).isZero();
+        // 숨김은 그대로 (공개로 바꾸지 않는다), 작업용 칸은 남지 않는다
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM map WHERE id = 105 AND hidden_at IS NOT NULL", Long.class)).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_name) = 'work'"
+                + " AND LOWER(column_name) = 'split_from'", Long.class)).isZero();
+        // 새 작품 번호는 겹치지 않고 다음부터
+        db.update("INSERT INTO work (title, created_at) VALUES ('새 작품', CURRENT_TIMESTAMP)");
+        assertThat(db.queryForObject("SELECT MAX(id) FROM work", Long.class)).isGreaterThan(Math.max(bobWork, carolWork));
     }
 }

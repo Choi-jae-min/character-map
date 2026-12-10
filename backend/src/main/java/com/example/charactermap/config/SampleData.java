@@ -59,7 +59,7 @@ public class SampleData {
             if (!enabled || works.count() > 0) return;
             Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElse(null);
             if (admin == null) return;
-            WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지");
+            WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지", admin.getId());
             MapDetail m = mapService.create(w.id(), admin.getId(), "1부 끝");
             Long snap = m.snapshots().get(0).id();
             int[] n = {0};

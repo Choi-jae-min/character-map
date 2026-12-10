@@ -62,6 +62,8 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
   - `V3__account.sql`: 계정 칸(비밀번호 해시·이메일·인증·약관 동의), 메일 토큰(`account_token`), 관계도 멤버(`map_member`)
   - `V4__share.sql`: 초대(`invite`), 멤버 자리 번호(`seat` 1~2, `(map_id, seat)` 유일: 작성자 포함 3명), 신고로 내림(`map.hidden_at`, 지금은 쓰지 않음), 운영자 처리 기록(`admin_log`)
   - `V6__admin_removal.sql`: 운영자 강제 삭제 기록(`admin_removal`). 외래 키 없이 남고, DB 트리거가 고치기·지우기를 막아요
+  - `V7__removal_scope.sql`: 강제 삭제 기록에 실제로 지운 범위(`scope`, 수와 번호만)
+  - `V8__work_owner.sql`: 작품마다 주인(`work.owner_id`). 여러 회원 관계도가 같이 가리키던 예전 작품은 관계도 작성자마다 나눠요
 
 ### 계정과 로그인
 

@@ -24,7 +24,8 @@ info:
       - 보기: 전체 공개는 비회원 포함 누구나, 비공개는 작성자·공동작업자만, **운영자는 모두**(role `admin`, 읽기만). 그 밖에는 404.
       - 고치기(연산·사진·실시간 연결·놓친 연산 받기·멤버 목록): 작성자·공동작업자만. 운영자는 작성자·공동작업자여도 403. 운영자 계정은 작품·관계도를 만들거나 초대 받지 않아요(403). 공동 편집 정원 3명은 그대로.
       - 운영자 쓰기는 강제 삭제뿐: `DELETE /api/admin/maps/{id}`, `/api/admin/cards/{id}/photo`, `/api/admin/works/{id}`. 사유 분류 `photo`·`name`·`copyright`와 사유 글이 꼭 필요해요.
-        삭제 기록(`admin_removal`)은 읽기(`GET /api/admin/removals`)만 있어요. 없앤 것: `PATCH /api/works/{id}`, `POST /api/admin/maps/{id}/hide`·`unhide`.
+        삭제 기록(`admin_removal`)은 읽기(`GET /api/admin/removals`)만 있어요. 없앤 것: `POST /api/admin/maps/{id}/hide`·`unhide`.
+      - 작품마다 주인(만든 회원). `PATCH /api/works/{id}`는 작품 주인과 그 작품 관계도의 공동작업자만(운영자·다른 회원 403). 남의 작품으로 `POST /api/maps`를 하면 같은 이름·장르의 내 작품이 따로 생겨요(응답의 `workId`가 달라요).
       - 운영자 전용 로그인 `POST /api/auth/admin/login`. 운영자 계정은 `/api/auth/login`으로 못 들어오고(401 BAD_LOGIN), 회원은 운영자 입구로 못 들어와요.
       - 같은 이름의 작품도 만들 때마다 따로인 작품이에요 (이름으로 합치거나 거절하지 않음).
       - 오류 `code`: WORK_HAS_MAPS
@@ -184,6 +185,19 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkInfo' } } } }
         '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [works]
+      summary: 작품 이름·장르 고치기. 작품 주인과 그 작품 관계도의 공동작업자만. 운영자는 주인·공동작업자여도 403.
+      description: 빠진 칸은 그대로, genre "" 는 장르 없음. 이름은 비울 수 없어요.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { title: { type: string, maxLength: 255 }, genre: { type: string, maxLength: 40 } } } } }
+      responses:
+        '200': { description: 고침, content: { application/json: { schema: { $ref: '#/components/schemas/WorkInfo' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/works/{id}/maps:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -196,7 +210,7 @@ paths:
   /api/maps:
     post:
       tags: [maps]
-      summary: 새 관계도 (빈 시점 "처음"과 함께)
+      summary: 새 관계도 (빈 시점 "처음"과 함께). 내 작품이 아니면 같은 이름·장르의 내 작품을 따로 만들어 붙인다. 운영자는 403.
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [workId], properties: { workId: { type: integer, format: int64 } } } } }
@@ -666,6 +680,7 @@ components:
       type: object
       properties:
         work: { $ref: '#/components/schemas/WorkInfo' }
+        canEdit: { type: boolean, description: 지금 보는 사람이 작품 정보를 고칠 수 있는지 (주인·공동작업자). 운영자는 false }
         maps:
           type: array
           items:

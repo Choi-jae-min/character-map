@@ -44,7 +44,11 @@ class OpRaceTest {
 
     @RepeatedTest(3)
     void parallelOpsGetDistinctSeqAndOneWinnerPerLine() throws Exception {
-        Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
+        // 작성자 회원 (운영자는 고칠 수 없다)
+        String name = "race_" + System.nanoTime() % 1_000_000_000;
+        Account admin = Account.signUp(name, name + "@example.com", "x", "2026-12-09-draft");
+        admin.verifyEmail();
+        accounts.save(admin);
         long[] ids = new long[2];
         tx.executeWithoutResult(s -> {
             RelMap m = new RelMap(works.save(new Work("동시 시험")), admin);
@@ -54,7 +58,7 @@ class OpRaceTest {
             ids[1] = m.getSnapshots().get(0).getId();
         });
         long mapId = ids[0];
-        String first = ops.applyAs(mapId, admin.getId(), "boss", op(Map.of("clientOpId", "r0", "type", "relation.add",
+        String first = ops.applyAs(mapId, admin.getId(), name, op(Map.of("clientOpId", "r0", "type", "relation.add",
                 "snapshotId", ids[1], "a", "가", "b", "나", "label", "친구")));
         long rel = json.readTree(first).path("data").path("relation").path("id").asLong();
 
@@ -74,7 +78,7 @@ class OpRaceTest {
                     Op o = k % 2 == 0
                             ? op(Map.of("clientOpId", "u" + k, "type", "relation.update", "id", rel, "rev", 1, "label", "고침" + k))
                             : op(Map.of("clientOpId", "a" + k, "type", "relation.add", "snapshotId", ids[1], "a", "가", "b", "다" + k, "label", "새 줄"));
-                    ops.apply(mapId, admin.getId(), "boss", o);
+                    ops.apply(mapId, admin.getId(), name, o);
                     return k % 2 == 0 ? "won" : "added";
                 } catch (ApiError e) {
                     return e.getCode();

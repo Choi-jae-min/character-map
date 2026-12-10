@@ -101,10 +101,11 @@ export interface Members {
   max: number
 }
 
-/** 작품 페이지: 전체 공개 관계도마다 시점 이름·회차만. */
+/** 작품 페이지: 전체 공개 관계도마다 시점 이름·회차만. canEdit은 작품 주인·공동작업자일 때만 true (운영자는 false). */
 export interface WorkPage {
   work: WorkInfo
   maps: { mapId: number; episode: number | null; snapshots: SnapshotInfo[] }[]
+  canEdit: boolean
 }
 
 export interface WorkInfo {

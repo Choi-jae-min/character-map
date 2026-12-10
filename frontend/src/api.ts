@@ -73,6 +73,8 @@ export const api = {
 
   /** 작품 페이지 (전체 공개 관계도, 시점 이름·회차만) */
   workPage: (id: number) => call<WorkPage>('GET', `/api/works/${id}/maps`),
+  updateWork: (id: number, title: string, genre: string) =>
+    call<WorkInfo>('PATCH', `/api/works/${id}`, { title, genre: genre.trim() }),
 
   map: (id: number) => call<MapDetail>('GET', `/api/maps/${id}`),
   /** 확인 창용: 작품 이름과 시점 이름·회차만 */

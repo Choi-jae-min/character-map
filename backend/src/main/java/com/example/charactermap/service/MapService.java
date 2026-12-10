@@ -1,6 +1,8 @@
 package com.example.charactermap.service;
 
+import com.example.charactermap.domain.Account;
 import com.example.charactermap.domain.RelMap;
+import com.example.charactermap.domain.Work;
 import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.WorkRepository;
@@ -26,8 +28,19 @@ public class MapService {
         this.accounts = accounts;
     }
 
+    /**
+     * 새 관계도. 작품이 내 것이 아니면(남의 작품·주인 없는 예전 작품) 같은 이름·장르로 **내 작품을 따로** 만들어 붙인다.
+     * 그래서 한 작품의 관계도는 늘 작품 주인의 것이고, 남의 작품 정보를 고칠 길이 생기지 않는다 (2026-12-10 결정).
+     */
     public MapDetail create(Long workId, Long ownerId, String firstSnapshot) {
-        RelMap m = new RelMap(works.getOrThrow(workId), accounts.findById(ownerId).orElseThrow());
+        Work w = works.getOrThrow(workId);
+        Account owner = accounts.findById(ownerId).orElseThrow();
+        if (!w.ownedBy(ownerId)) {
+            Work mine = new Work(w.getTitle(), owner);
+            mine.setGenre(w.getGenre());
+            w = works.save(mine);
+        }
+        RelMap m = new RelMap(w, owner);
         m.addSnapshot(firstSnapshot, "");
         return MapDetail.of(maps.save(m), "owner");
     }

@@ -40,7 +40,7 @@ class AccessTest extends ApiTest {
         stranger = member("stranger");
         admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
         tx.executeWithoutResult(s -> {
-            Work w = works.save(new Work("권한 시험"));
+            Work w = works.save(new Work("권한 시험", owner));
             RelMap m = new RelMap(w, owner);
             m.addSnapshot("처음", "");
             maps.save(m);
@@ -129,17 +129,21 @@ class AccessTest extends ApiTest {
         mvc.perform(as(who, get("/api/maps/" + mapId + "/ops"))).andExpect(status().is(write));
     }
 
+    /** 작품 정보: 누구나 읽고, 이름·장르는 작품 주인과 공동작업자만 고친다. 운영자·다른 회원은 403, 비회원 401. */
     @ParameterizedTest
     @EnumSource(Who.class)
-    void sharedWorkInfo(Who who) throws Exception {
+    void workInfoEditableByOwnerAndCollaborators(Who who) throws Exception {
         long workId = maps.findById(mapId).orElseThrow().getWork().getId();
         mvc.perform(as(who, get("/api/works/" + workId))).andExpect(status().isOk());
         // 작품 등록은 회원. 운영자 계정은 내용을 만들지 않는다 (2026-12-10 결정)
         mvc.perform(as(who, json(post("/api/works"), "{\"title\":\"새 작품\"}")))
                 .andExpect(status().is(who == Who.ANON ? 401 : who == Who.ADMIN ? 403 : 201));
-        mvc.perform(as(who, json(patch("/api/works/" + workId), "{\"genre\":\"무협\",\"title\":\"바뀜\"}")))
-                .andExpect(status().is(who == Who.ANON ? 401 : 405));
-        mvc.perform(get("/api/works/" + workId)).andExpect(jsonPath("$.title").value("권한 시험")).andExpect(jsonPath("$.genre").doesNotExist());
+        boolean member = who == Who.OWNER || who == Who.EDITOR;
+        mvc.perform(as(who, json(patch("/api/works/" + workId), "{\"genre\":\"무협\",\"title\":\"바뀜 " + who + "\"}")))
+                .andExpect(status().is(member ? 200 : who == Who.ANON ? 401 : 403));
+        mvc.perform(get("/api/works/" + workId)).andExpect(jsonPath("$.title").value(member ? "바뀜 " + who : "권한 시험"))
+                .andExpect(member ? jsonPath("$.genre").value("무협") : jsonPath("$.genre").doesNotExist());
+        mvc.perform(as(who, get("/api/works/" + workId + "/maps"))).andExpect(jsonPath("$.canEdit").value(member));
     }
 
     @ParameterizedTest
