@@ -171,7 +171,8 @@ sudo -u ubuntu -H bash -c 'cd /srv/character-map && docker compose stop backend-
 
 ## dev 운영자 계정 (하나만, 임시 비밀번호는 Parameter Store에만)
 
-- 운영자 계정은 백엔드가 켜질 때 `AdminSetup`이 맞춰요. 몇 번을 켜도 운영자는 하나예요: 운영자 계정이 있으면 가장 앞 번호(V2가 만든 id 1)를 채우고, 없을 때만 하나 만들어요. 다른 회원의 아이디·이메일은 가로채지 않아요.
+- 운영자 계정은 백엔드가 켜질 때 `AdminSetup`이 **처음 한 번만** 만들어요. 몇 번을 켜도 운영자는 하나예요: 운영자 계정이 없으면 하나 만들고, 있지만 비밀번호가 아직 없으면(V2가 만든 id 1) 그때만 채워요. 다른 회원의 아이디·이메일은 가로채지 않아요.
+- **이미 비밀번호가 있는 운영자 계정은 재시작·배포·백업 되살리기에서 건드리지 않아요.** 저장된 해시가 그대로라서, 운영자가 "비밀번호 찾기"로 새로 정한 비밀번호가 다음 배포 뒤에도 남아요. 환경 변수 값으로 다시 맞추는 건 아래 "운영자 비밀번호 바꾸기"뿐이에요.
 - 값은 `/charactermap/dev/ADMIN_USERNAME`(String), `ADMIN_EMAIL`(String), `ADMIN_PASSWORD`(**SecureString**)에서 와요. `deploy.sh`가 읽어 서버의 `env/dev.env`(권한 600)에 두고 백엔드 환경 변수로 넘겨요.
   비밀번호는 저장소·PR·로그·메일·채팅 어디에도 쓰지 않아요. 백엔드는 해시만 DB에 둬요.
 - 운영자는 **운영자 전용 입구 `/admin/login`** 으로만 들어와요 (회원 로그인 `/login`으로는 못 들어옴).
@@ -198,10 +199,19 @@ sudo -u ubuntu -H bash -c 'cd /srv/character-map && docker compose stop backend-
 3. 반영: GitHub Actions에서 "배포"를 develop으로 다시 실행(Run workflow)하거나 Run Command로 `sudo -u ubuntu -H /srv/character-map/deploy.sh dev`.
 4. 주인이 콘솔 **Systems Manager → 파라미터 스토어 → `/charactermap/dev/ADMIN_PASSWORD` → 값 보이기**로 읽고 `https://<DEV_HOST>/admin/login`에서 로그인해요.
    1번 `status`를 다시 돌리면 `has_password | t`, `verified | t`, 운영자 줄이 하나예요.
+   - 1번에서 이미 `has_password | t`였다면 배포만으로는 새 값이 들어가지 않아요. 아래 "운영자 비밀번호 바꾸기"를 한 번 돌려요.
+
+### 운영자 비밀번호 바꾸기 (명시적, 한 번 실행)
+서버가 켜질 때는 절대 바꾸지 않아요. 바꿀 때만 백엔드를 `--rotate-admin-password` 인자로 **따로 한 번** 실행해요. 그 실행은 운영자 계정의 비밀번호만 `ADMIN_PASSWORD` 값으로 바꾸고 바로 끝나요(아이디·이메일은 그대로). 돌고 있는 백엔드는 그대로예요.
+```
+sudo -u ubuntu -H bash -c 'cd /srv/character-map && docker compose --profile dev run --rm --no-deps backend-dev --rotate-admin-password'
+```
+예상 출력: `운영자 비밀번호를 바꿨어요: <아이디>` 후 종료 코드 0. 값이 없거나 8~64자가 아니면 바꾸지 않고 종료 코드 1.
+바뀐 비밀번호는 그 뒤 재시작해도 유지돼요. 이 PR에서 실행하지 않았어요.
 
 ### 되돌리기
-- 비밀번호를 바꾸려면 콘솔에서 그 SecureString 값을 고치고 다시 배포해요 (`AdminSetup`이 해시를 바꾸고 그 계정의 다른 세션을 끊어요).
-- 운영자 로그인을 끄려면 `ADMIN_PASSWORD` 파라미터를 지우고 다시 배포해요. 계정은 남지만 새 값이 없으니 `AdminSetup`이 손대지 않아요. 이미 있던 해시는 그대로이니, 완전히 막으려면 콘솔에서 값을 새 임의 값으로 바꾼 뒤 배포해요.
+- 비밀번호를 바꾸려면 콘솔에서 그 SecureString 값을 고친 뒤 "운영자 비밀번호 바꾸기"를 돌려요. 다시 배포하는 것만으로는 바뀌지 않아요.
+- 운영자 로그인을 막으려면 콘솔에서 값을 새 임의 값으로 바꾼 뒤 "운영자 비밀번호 바꾸기"를 돌리고, 그 값은 아무에게도 알리지 않아요.
 
 ## DB 표 바꾸기 (Flyway)
 

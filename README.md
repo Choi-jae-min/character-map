@@ -125,7 +125,7 @@ backend/src/main/java/com/example/charactermap
 ├── share/        AccessChanged (볼 수 있는 사람이 바뀜 → 실시간 연결 끊기)
 ├── live/         Hub(관계도별 연결 목록·알림·끊기), LiveSocket(/ws/maps/{id}), Handshake(세션·권한 확인), Peer, LiveConfig
 ├── security/     SecurityConfig(세션·CSRF·주소별 규칙), SessionCheck(비밀번호를 바꾸면 옛 세션 끊기), RateLimiter(횟수 제한),
-│                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정)
+│                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정을 처음 한 번만), AdminRotation(--rotate-admin-password로만 비밀번호 바꾸기)
 ├── mail/         Mailer: LogMailer(로그·파일, 기본), SesMailer(AWS SES), Outbox(실패해도 요청은 남기고 링크 붙이기)
 ├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, OpController,
 │   │             AuthController, AccountController, InviteController, AdminController, ApiExceptionHandler (오류를 {detail, code} 응답으로)
