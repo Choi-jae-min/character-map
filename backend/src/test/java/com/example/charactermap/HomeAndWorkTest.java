@@ -77,14 +77,17 @@ class HomeAndWorkTest {
         assertThat(m.owner()).isEqualTo(admin.getUsername());
     }
 
+    /** 같은 작품에서 관계도를 또 만들면 같은 이름의 새 작품이 따로 생긴다 (작품 하나에 관계도 하나). */
     @Test
-    void oneWorkCanHaveManyMaps() {
+    void eachNewMapGetsItsOwnWork() {
         MapDetail a = newMap("달빛 정원", null, "처음");
         MapDetail b = mapService.create(a.workId(), admin.getId(), "100화 기준");
         assertThat(b.id()).isNotEqualTo(a.id());
+        assertThat(b.workId()).isNotEqualTo(a.workId());
         makePublic(a.id());
         makePublic(b.id());
-        assertThat(workService.list(null).get(0).mapCount()).isEqualTo(2);
+        assertThat(workService.list(null)).extracting(WorkSummary::title).containsExactly("달빛 정원", "달빛 정원");
+        assertThat(workService.list(null)).extracting(WorkSummary::mapCount).containsExactly(1, 1);
     }
 
     @Test
@@ -122,7 +125,7 @@ class HomeAndWorkTest {
         MapDetail secret = mapService.create(old.workId(), admin.getId(), "비공개");
         long oldSnap = old.snapshots().get(0).id(), freshSnap = fresh.snapshots().get(0).id();
         fill().relation(oldSnap, "가", "나", "짝사랑");
-        assertThat(workService.list(null).get(0).thumb()).isNull(); // 공개 관계도가 없으면 없음
+        assertThat(workService.list(null)).allMatch(w -> w.thumb() == null); // 공개 관계도가 없으면 없음
 
         makePublic(old.id());
         makePublic(fresh.id());
@@ -138,7 +141,10 @@ class HomeAndWorkTest {
         fill().relation(secret.snapshots().get(0).id(), "x", "y", "z"); // 비공개는 고르지 않는다
         tx.executeWithoutResult(st -> maps.getOrThrow(secret.id()).touch());
 
-        com.example.charactermap.web.dto.MapThumb t = workService.list(null).get(0).thumb();
+        // 관계도마다 작품이 따로라, 비공개 관계도의 작품에는 썸네일이 없다
+        assertThat(workService.list(null)).filteredOn(w -> w.id().equals(secret.workId())).allMatch(w -> w.thumb() == null);
+        com.example.charactermap.web.dto.MapThumb t = workService.list(null).stream()
+                .filter(w -> w.id().equals(fresh.workId())).findFirst().orElseThrow().thumb();
         assertThat(t.people()).hasSize(3); // 갑·을·병 (가·나 관계도가 아님)
         assertThat(t.people().get(0)).isEqualTo(new com.example.charactermap.web.dto.MapThumb.Person(10.0, 20.0, false)); // 관계가 가장 많은 갑
         assertThat(t.lines()).containsExactly(

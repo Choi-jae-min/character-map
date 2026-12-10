@@ -85,6 +85,7 @@ class MigrationTest {
      * V8: 예전에 여러 회원의 관계도가 같이 가리키던 작품을 관계도 작성자마다 나눈다.
      * 가장 먼저 만든 관계도의 작성자가 원래 작품의 주인, 다른 작성자는 같은 이름·장르의 새 작품으로 옮긴다.
      * 관계도가 없던 작품은 주인이 비어 있다 (아무도 못 고침). 관계도·시점·숨김은 그대로.
+     * 이어서 V9: 같은 작성자의 관계도 여럿도 관계도마다 작품을 나눈다 (가장 먼저 만든 관계도만 원래 작품).
      */
     static void splitShared(DataSource ds, String vendor) {
         Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).target("7").load().migrate();
@@ -105,7 +106,7 @@ class MigrationTest {
         db.update(map, 106, 41, 52);
         db.update("UPDATE map SET hidden_at = CURRENT_TIMESTAMP, hidden_reason = '예전 신고' WHERE id = 105");
 
-        Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).load().migrate();
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).target("8").load().migrate();
 
         assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = 40", Long.class)).isEqualTo(51L);
         assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = 41", Long.class)).isEqualTo(52L);
@@ -134,5 +135,33 @@ class MigrationTest {
         // 새 작품 번호는 겹치지 않고 다음부터
         db.update("INSERT INTO work (title, created_at) VALUES ('새 작품', CURRENT_TIMESTAMP)");
         assertThat(db.queryForObject("SELECT MAX(id) FROM work", Long.class)).isGreaterThan(Math.max(bobWork, carolWork));
+        db.update("DELETE FROM work WHERE title = '새 작품'");
+
+        // V9: 같은 작성자의 관계도도 작품을 같이 쓰지 않는다 (관계도마다 작품 하나)
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration/" + vendor).load().migrate();
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 101", Long.class)).isEqualTo(40L);
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 102", Long.class)).isEqualTo(bobWork);
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 105", Long.class)).isEqualTo(carolWork);
+        assertThat(db.queryForObject("SELECT work_id FROM map WHERE id = 106", Long.class)).isEqualTo(41L);
+        long alice2 = db.queryForObject("SELECT work_id FROM map WHERE id = 104", Long.class);
+        long bob2 = db.queryForObject("SELECT work_id FROM map WHERE id = 103", Long.class);
+        assertThat(alice2).isNotIn(40L, 41L, 42L, bobWork, carolWork);
+        assertThat(bob2).isNotIn(40L, 41L, 42L, bobWork, carolWork, alice2);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = ?", Long.class, alice2)).isEqualTo(51L);
+        assertThat(db.queryForObject("SELECT owner_id FROM work WHERE id = ?", Long.class, bob2)).isEqualTo(52L);
+        assertThat(db.queryForMap("SELECT title, genre FROM work WHERE id = ?", alice2).values())
+                .containsExactly("같이 쓰던 작품", "판타지");
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM (SELECT work_id FROM map GROUP BY work_id HAVING COUNT(*) > 1) x",
+                Long.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM map m JOIN work w ON w.id = m.work_id WHERE w.owner_id <> m.owner_id",
+                Long.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM map WHERE id = 105 AND hidden_at IS NOT NULL", Long.class)).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_name) = 'work'"
+                + " AND LOWER(column_name) = 'split_map'", Long.class)).isZero();
+        // 한 관계도의 작품 이름을 고쳐도 같은 작성자의 다른 관계도는 그대로
+        db.update("UPDATE work SET title = '앨리스 고침' WHERE id = 40");
+        assertThat(db.queryForObject("SELECT title FROM work WHERE id = ?", String.class, alice2)).isEqualTo("같이 쓰던 작품");
+        db.update("INSERT INTO work (title, created_at) VALUES ('새 작품', CURRENT_TIMESTAMP)");
+        assertThat(db.queryForObject("SELECT MAX(id) FROM work", Long.class)).isGreaterThan(Math.max(alice2, bob2));
     }
 }

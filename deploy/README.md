@@ -100,7 +100,7 @@ dev 입구(Caddy basic_auth)는 **기본으로 잠겨 있어요.** 이 PR을 dev
 - 잠금에는 `/charactermap/dev/BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`가 꼭 있어야 해요. 없으면 배포가 멈춰요 (잠금 없이 열리지 않게).
 
 순서 (앞 단계가 끝나야 다음으로, 모두 잠금이 켜진 채로):
-1. 이 PR을 develop에 합침 → 배포가 V6(`admin_removal`)·V7(삭제 범위)·V8(작품 주인) 표 이전을 적용. 입구는 **잠긴 채**.
+1. 이 PR을 develop에 합침 → 배포가 V6(`admin_removal`)·V7(삭제 범위)·V8(작품 주인)·V9(관계도마다 작품) 표 이전을 적용. 입구는 **잠긴 채**.
 2. 준비한 도구 실행: 아래 "dev 데이터 지우기"(`preview` → `backup` → `run --yes-delete-dev-maps`), "dev 운영자 계정"(비밀번호 넣기).
 3. 데이터 정리 확인: `preview`가 관계도 0개, 예전에 "신고로 내림"된 관계도도 함께 지워졌는지(`hidden_at`이 있는 행이 남지 않음). 숨겨진 예전 내용을 SQL로 공개로 바꾸지 않아요.
 4. 운영자 확인: 잠금 비밀번호로 들어가 `/admin/login`에 운영자로 로그인 → 관계도는 읽기만, 고치기는 403인지 봐요.

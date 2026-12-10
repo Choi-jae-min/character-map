@@ -64,6 +64,7 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
   - `V6__admin_removal.sql`: 운영자 강제 삭제 기록(`admin_removal`). 외래 키 없이 남고, DB 트리거가 고치기·지우기를 막아요
   - `V7__removal_scope.sql`: 강제 삭제 기록에 실제로 지운 범위(`scope`, 수와 번호만)
   - `V8__work_owner.sql`: 작품마다 주인(`work.owner_id`). 여러 회원 관계도가 같이 가리키던 예전 작품은 관계도 작성자마다 나눠요
+  - `V9__work_per_map.sql`: 작품 하나에 관계도 하나. 같은 작성자의 관계도 여럿이 같이 가리키던 작품도 관계도마다 나눠요
 
 ### 계정과 로그인
 
