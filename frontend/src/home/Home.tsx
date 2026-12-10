@@ -76,7 +76,7 @@ export function Home() {
             <p className="mute">오른쪽 위 로그인에서 시작해요. 작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
           </section>
         ) : (
-          <MyMaps data={home} mode={mode} onNew={startNew} />
+          <MyMaps data={home} mode={mode} onNew={user?.admin ? undefined : startNew} />
         )}
         {user && home && <JoinedMaps items={home.joined} />}
         {FEATURES.popularMaps && <PopularMaps items={POPULAR} mode={mode} />}
