@@ -85,15 +85,20 @@ class AccessTest extends ApiTest {
     void privateMap(Who who) throws Exception {
         visibility(Visibility.PRIVATE);
         boolean member = who == Who.OWNER || who == Who.EDITOR;
-        int read = member ? 200 : 404; // 운영자도 남의 비공개 관계도는 못 본다
-        int write = member ? 200 : who == Who.ANON ? 401 : 404;
+        // 운영자는 비공개 관계도도 보지만 고치지 못한다 (2026-12-10 결정)
+        int read = member || who == Who.ADMIN ? 200 : 404;
+        int write = member ? 200 : who == Who.ANON ? 401 : who == Who.ADMIN ? 403 : 404;
 
         mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(status().is(read));
         mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().is(read));
         mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가"))).andExpect(status().is(read));
         mvc.perform(as(who, op("{\"type\":\"card.add\",\"snapshotId\":" + snapId + ",\"name\":\"나\"}"))).andExpect(status().is(write));
         mvc.perform(as(who, op("{\"type\":\"affiliation.add\",\"name\":\"가문\"}"))).andExpect(status().is(write));
-        mvc.perform(as(who, get("/api/maps/" + mapId + "/ops"))).andExpect(status().is(read));
+        // 놓친 연산 다시 받기는 고칠 수 있는 멤버만. 볼 수 없는 사람에게는 있는지도 알리지 않는다
+        mvc.perform(as(who, get("/api/maps/" + mapId + "/ops"))).andExpect(status().is(member ? 200 : who == Who.ADMIN ? 403 : 404));
+        if (who == Who.ADMIN) {
+            mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(jsonPath("$.role").value("admin"));
+        }
         if (member) {
             mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
                     .andExpect(header().string("Cache-Control", "no-cache, private"))
@@ -111,7 +116,8 @@ class AccessTest extends ApiTest {
         int write = member ? 200 : who == Who.ANON ? 401 : 403;
 
         mvc.perform(as(who, get("/api/maps/" + mapId))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value(who == Who.OWNER ? "owner" : who == Who.EDITOR ? "editor" : "viewer"));
+                .andExpect(jsonPath("$.role").value(who == Who.OWNER ? "owner" : who == Who.EDITOR ? "editor"
+                        : who == Who.ADMIN ? "admin" : "viewer"));
         mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().isOk());
         // 공개 관계도 사진은 비회원도 본다 (정책 2장). 공유 캐시에는 남기지 않고 볼 때마다 다시 묻는다.
         mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가")))
@@ -143,8 +149,8 @@ class AccessTest extends ApiTest {
 
     /**
      * 공개 철회 (정책 5장 "사진과 캐시"): 공개일 때도 사진은 private, no-cache라 공유 캐시에 남지 않는다.
-     * 비공개로 돌리거나 신고로 내리면, 예전 ETag를 들고 와도 비회원·비멤버·운영자는 404 (권한 확인이 ETag 비교보다 먼저),
-     * 멤버는 같은 ETag로 304.
+     * 비공개로 돌리거나 신고로 내리면, 예전 ETag를 들고 와도 비회원·비멤버는 404 (권한 확인이 ETag 비교보다 먼저),
+     * 멤버와 운영자(모두 볼 수 있음)는 같은 ETag로 304.
      */
     @org.junit.jupiter.api.Test
     void withdrawingPublicStopsPhotoAndCache() throws Exception {
@@ -157,12 +163,12 @@ class AccessTest extends ApiTest {
                 .andExpect(status().isNotModified()).andExpect(header().string("Cache-Control", "no-cache, private"));
 
         visibility(Visibility.PRIVATE);
-        for (Who who : new Who[]{Who.ANON, Who.STRANGER, Who.ADMIN}) {
+        for (Who who : new Who[]{Who.ANON, Who.STRANGER}) {
             mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가").header("If-None-Match", etag)))
                     .andExpect(status().isNotFound()).andExpect(header().doesNotExist("ETag"));
             mvc.perform(as(who, get("/api/snapshots/" + snapId))).andExpect(status().isNotFound());
         }
-        for (Who who : new Who[]{Who.OWNER, Who.EDITOR}) {
+        for (Who who : new Who[]{Who.OWNER, Who.EDITOR, Who.ADMIN}) {
             mvc.perform(as(who, get("/api/snapshots/" + snapId + "/photo").param("name", "가").header("If-None-Match", etag)))
                     .andExpect(status().isNotModified()).andExpect(header().string("Cache-Control", "no-cache, private"))
                     .andExpect(header().string("ETag", etag));

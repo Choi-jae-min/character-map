@@ -233,11 +233,11 @@ class SocketTest extends ApiTest {
         assertThat(o.refused(ORIGIN, mapId)).isEqualTo(101);
     }
 
-    /** 운영자도 멤버가 아니면 붙지 못한다: 비공개는 404(있는지도 모름), 공개는 403 (정책 5장 권한 표). */
+    /** 운영자도 멤버가 아니면 붙지 못한다: 모든 관계도를 볼 수는 있지만 고칠 수 없어서 403 (정책 5장 권한 표). */
     @Test
     void adminWhoIsNotMemberCannotConnect() throws Exception {
         Browser admin = new Browser().login("boss", "admin-pass-1234");
-        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(404);
+        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
         visibility(Visibility.PUBLIC);
         assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
     }
