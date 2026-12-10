@@ -206,7 +206,7 @@ class ShareTest extends ApiTest {
      */
     @Test
     void adminCannotHideUnhideOrChangeVisibility() throws Exception {
-        MockHttpSession boss = login("boss", "admin-pass-1234");
+        MockHttpSession boss = loginAdmin();
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"public\"}").session(ownerS).with(csrf()));
         mvc.perform(json(post("/api/admin/maps/" + mapId + "/hide"), "{\"reason\":\"저작권 신고\"}").session(boss).with(csrf()))
                 .andExpect(status().isNotFound());

@@ -68,7 +68,7 @@ class AdminRemovalTest extends ApiTest {
         fill.relation(snap1, "가", "나", "친구");
         fill.photo(snap1, "가", new byte[]{1, 2, 3}, "image/jpeg");
         fill.photo(snap2, "가", new byte[]{1, 2, 3}, "image/jpeg");
-        boss = login("boss", "admin-pass-1234");
+        boss = loginAdmin();
         ownerS = login(owner);
     }
 

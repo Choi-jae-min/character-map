@@ -112,13 +112,21 @@ public class AccountService {
     /** 아이디·비밀번호 확인. 틀리면 어느 쪽이 틀렸는지 알려 주지 않는다. */
     @Transactional(readOnly = true)
     public Login login(String rawUsername, String password, String ip) {
+        return login(rawUsername, password, ip, false);
+    }
+
+    /**
+     * 로그인. 운영자 계정은 운영자 입구(adminEntry=true)로만, 일반 회원은 일반 입구로만 들어온다 (2026-12-10 결정).
+     * 입구가 맞지 않아도 비밀번호가 틀린 것과 같은 안내를 보내서, 어느 아이디가 운영자인지 알려 주지 않는다.
+     */
+    public Login login(String rawUsername, String password, String ip, boolean adminEntry) {
         limiter.check(Rule.LOGIN_IP, ip);
         String username = rawUsername == null ? "" : rawUsername.strip();
         limiter.check(Rule.LOGIN_NAME, username);
         Account a = accounts.findByUsername(username).orElse(null);
         String hash = a == null || a.getPasswordHash() == null ? dummyHash : a.getPasswordHash();
         boolean ok = password != null && encoder.matches(password, hash);
-        if (a == null || a.getPasswordHash() == null || !ok) {
+        if (a == null || a.getPasswordHash() == null || !ok || a.isAdmin() != adminEntry) {
             throw new ApiError(HttpStatus.UNAUTHORIZED, "BAD_LOGIN", "아이디 또는 비밀번호가 맞지 않아요.");
         }
         if (!a.isVerified()) {

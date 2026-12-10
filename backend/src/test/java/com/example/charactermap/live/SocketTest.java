@@ -84,8 +84,16 @@ class SocketTest extends ApiTest {
         }
 
         Browser login(String username, String password) throws Exception {
+            return login("/api/auth/login", username, password);
+        }
+
+        Browser loginAdmin() throws Exception {
+            return login("/api/auth/admin/login", "boss", "admin-pass-1234");
+        }
+
+        Browser login(String path, String username, String password) throws Exception {
             call("GET", "/api/auth/me", null);
-            HttpResponse<String> r = call("POST", "/api/auth/login",
+            HttpResponse<String> r = call("POST", path,
                     "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}");
             assertThat(r.statusCode()).isEqualTo(200);
             return this;
@@ -236,7 +244,7 @@ class SocketTest extends ApiTest {
     /** 운영자도 멤버가 아니면 붙지 못한다: 모든 관계도를 볼 수는 있지만 고칠 수 없어서 403 (정책 5장 권한 표). */
     @Test
     void adminWhoIsNotMemberCannotConnect() throws Exception {
-        Browser admin = new Browser().login("boss", "admin-pass-1234");
+        Browser admin = new Browser().loginAdmin();
         assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
         visibility(Visibility.PUBLIC);
         assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);

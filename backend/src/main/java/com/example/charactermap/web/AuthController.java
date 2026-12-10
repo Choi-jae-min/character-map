@@ -59,10 +59,23 @@ public class AuthController {
         accounts.resend(body.email(), req.getRemoteAddr());
     }
 
-    /** 로그인하면 세션 번호를 새로 받는다 (세션 고정 공격 막기). */
+    /** 회원 로그인. 운영자 계정은 여기로 들어올 수 없다 (/admin/login). */
     @PostMapping("/login")
     public User login(@RequestBody LoginForm body, HttpServletRequest req, HttpServletResponse res) {
-        Login login = accounts.login(body.username(), body.password(), req.getRemoteAddr());
+        return start(accounts.login(body.username(), body.password(), req.getRemoteAddr(), false), req, res);
+    }
+
+    /**
+     * 운영자 전용 입구 (2026-12-10 결정). 서버가 계정의 역할(ADMIN)을 확인하고, 아니면 일반 로그인 실패와 같은 401.
+     * 운영자 권한은 DB의 account.role에서만 오고, 가입·로그인 요청에 적은 값으로는 얻을 수 없다.
+     */
+    @PostMapping("/admin/login")
+    public User adminLogin(@RequestBody LoginForm body, HttpServletRequest req, HttpServletResponse res) {
+        return start(accounts.login(body.username(), body.password(), req.getRemoteAddr(), true), req, res);
+    }
+
+    /** 로그인하면 세션 번호를 새로 받는다 (세션 고정 공격 막기). */
+    private User start(Login login, HttpServletRequest req, HttpServletResponse res) {
         if (req.getSession(false) != null) req.changeSessionId();
         else req.getSession(true);
         var authorities = List.of(new SimpleGrantedAuthority(login.admin() ? "ROLE_ADMIN" : "ROLE_USER"));

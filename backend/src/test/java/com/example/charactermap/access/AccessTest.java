@@ -73,7 +73,7 @@ class AccessTest extends ApiTest {
                 case OWNER -> login(owner);
                 case EDITOR -> login(editor);
                 case STRANGER -> login(stranger);
-                default -> login("boss", "admin-pass-1234");
+                default -> loginAdmin();
             };
             sessions.put(who, s);
         }
