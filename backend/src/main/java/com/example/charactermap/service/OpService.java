@@ -121,6 +121,30 @@ public class OpService {
         return c.getPhotoVersion() == null ? 0 : c.getPhotoVersion();
     }
 
+    /**
+     * 운영자 강제 삭제용 (AdminService만 부른다): 권한 확인 없이 카드 사진을 지우고 photo.delete 연산으로 남겨
+     * 열려 있는 멤버 화면에도 바로 반영한다. 사진이 없으면 아무것도 하지 않고 false.
+     */
+    public boolean removePhotoAsAdmin(long cardId, Long adminId, String adminName) {
+        CharacterCard found = em.find(CharacterCard.class, cardId);
+        if (found == null) throw new NotFoundException("인물 카드가 없어요: " + cardId);
+        RelMap m = lock(found.getSnapshot().getMap().getId());
+        CharacterCard c = em.find(CharacterCard.class, cardId);
+        if (!c.hasPhoto()) return false;
+        Snapshot s = c.getSnapshot();
+        c.setPhotoMeta(null);
+        s.touch();
+        em.flush();
+        photos.write(c.getId(), null);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", c.getId());
+        data.put("name", c.getName());
+        data.put("photoVersion", c.getPhotoVersion());
+        record(m, adminId, adminName, null, "photo.delete", new Result(s.getId(), "card:" + c.getId(), data));
+        em.flush(); // 같은 트랜잭션에서 다음 사진을 지울 때 lock()의 refresh가 올린 version을 되돌리지 않게
+        return true;
+    }
+
     /** after 다음 연산들. 너무 많으면 reload=true (화면이 전체를 다시 불러온다). */
     @Transactional(readOnly = true)
     public Replay since(Long mapId, long after) {
