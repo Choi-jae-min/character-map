@@ -33,6 +33,7 @@ public class MapController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MapDetail create(@Valid @RequestBody CreateMap body) {
+        AccessGuard.requireNotAdmin();
         return maps.create(body.workId(), CurrentUser.require().id(), MapService.FIRST_SNAPSHOT);
     }
 

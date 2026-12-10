@@ -2,7 +2,8 @@
 # 서버(EC2)에서 실행: ./deploy.sh dev  또는  ./deploy.sh prod
 # 1) Parameter Store에서 비밀번호를 읽어 env/*.env 로 만든다
 # 2) Postgres를 켜고, 환경별 DB 사용자·데이터베이스가 없으면 만든다
-# 3) Caddy 설정(dev 잠금, 운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
+# 3) Caddy 설정(dev 입구 잠금, 운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
+#    dev 입구는 기본 잠금. Parameter Store /charactermap/dev/DEV_ENTRANCE=open 일 때만 푼다 (dev-entrance.sh).
 set -euo pipefail
 # cron·SSM에서 실행돼도 snap으로 깐 aws를 찾게
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
@@ -55,14 +56,12 @@ SQL
 
 # Caddy 설정 조각 만들기
 if [[ "$ENV" == dev ]]; then
-  : "${BASIC_AUTH_USER:?/charactermap/dev/BASIC_AUTH_USER 가 없어요}"
-  : "${BASIC_AUTH_PASSWORD:?/charactermap/dev/BASIC_AUTH_PASSWORD 가 없어요}"
-  hash="$(docker run --rm caddy:2 caddy hash-password --plaintext "$BASIC_AUTH_PASSWORD")"
-  printf 'basic_auth {\n\t%s %s\n}\n' "$BASIC_AUTH_USER" "$hash" > env/caddy/dev-auth.caddy
+  ./dev-entrance.sh env/caddy/dev-auth.caddy
 else
   : "${PROD_HOST:?/charactermap/shared/PROD_HOST 가 없어요}"
   printf '%s {\n\thandle /api/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle /ws/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle {\n\t\treverse_proxy web-prod:80\n\t}\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
 fi
+# dev를 아직 한 번도 배포하지 않았으면 dev 주소는 열지 않고 "준비 중"으로 막는다.
 [[ -f env/caddy/dev-auth.caddy ]] || printf 'respond "dev 준비 중" 503\n' > env/caddy/dev-auth.caddy
 chmod 644 env/caddy/*.caddy; chmod 755 env/caddy
 

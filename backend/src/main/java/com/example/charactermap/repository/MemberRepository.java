@@ -19,6 +19,10 @@ public interface MemberRepository extends JpaRepository<MapMember, Long> {
 
     long countByMapId(Long mapId);
 
+    /** 이 작품을 가리키는 관계도 중 하나라도 공동작업자인지 (작품 정보 고치기). */
+    @Query("select count(m) > 0 from MapMember m where m.map.work.id = :workId and m.account.id = :accountId")
+    boolean isCollaboratorOfWork(Long workId, Long accountId);
+
     @Query("select m.seat from MapMember m where m.map.id = :mapId")
     List<Short> seatsOf(Long mapId);
 

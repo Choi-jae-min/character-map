@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
  * 로그인·권한 (정책 13장).
  * - 세션 쿠키 로그인. 쿠키 모양(HttpOnly, Secure, SameSite=Lax)은 application.properties에서 정한다.
  * - CSRF: XSRF-TOKEN 쿠키를 화면이 읽어 X-XSRF-TOKEN 머리글로 돌려보낸다.
- * - httpBasic·formLogin은 끈다. dev 서버 앞단 Caddy의 basic_auth 머리글을 백엔드가 읽지 않게.
+ * - httpBasic·formLogin은 끈다. 로그인은 세션 쿠키로만 한다 (Authorization: Basic 머리글은 읽지 않는다).
  * - URL 규칙은 굵게만 정한다: 읽기(GET)는 열어 두고 관계도마다 AccessGuard가 다시 본다. 쓰기는 로그인, /api/admin은 운영자.
  */
 @Configuration

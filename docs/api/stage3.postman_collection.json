@@ -47,14 +47,6 @@
     {
       "key": "newUser",
       "value": ""
-    },
-    {
-      "key": "workId",
-      "value": ""
-    },
-    {
-      "key": "mapId",
-      "value": ""
     }
   ],
   "item": [
@@ -336,7 +328,7 @@
       ]
     },
     {
-      "name": "관리자 비밀번호 틀림 401",
+      "name": "관리자는 회원 로그인으로 못 들어옴 401",
       "request": {
         "method": "POST",
         "header": [
@@ -346,6 +338,35 @@
           }
         ],
         "url": "{{base}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"{{admin}}\", \"password\": \"{{adminPass}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));",
+              "pm.test('code BAD_LOGIN', () => pm.expect(pm.response.json().code).to.eql('BAD_LOGIN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "관리자 비밀번호 틀림 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/auth/admin/login",
         "body": {
           "mode": "raw",
           "raw": "{\"username\": \"{{admin}}\", \"password\": \"wrong-pass-1\"}"
@@ -365,7 +386,7 @@
       ]
     },
     {
-      "name": "관리자 로그인",
+      "name": "관리자 로그인 (운영자 전용 입구)",
       "request": {
         "method": "POST",
         "header": [
@@ -374,7 +395,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{base}}/api/auth/login",
+        "url": "{{base}}/api/auth/admin/login",
         "body": {
           "mode": "raw",
           "raw": "{\"username\": \"{{admin}}\", \"password\": \"{{adminPass}}\"}"
@@ -415,7 +436,7 @@
       ]
     },
     {
-      "name": "작품 만들기",
+      "name": "운영자는 작품을 만들지 않음 403",
       "request": {
         "method": "POST",
         "header": [
@@ -436,15 +457,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('201', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('workId', pm.response.json().id);"
+              "pm.test('403 (운영자 계정은 내용을 만들거나 고치지 않음)', () => pm.response.to.have.status(403));"
             ]
           }
         }
       ]
     },
     {
-      "name": "비공개 관계도 만들기",
+      "name": "운영자는 관계도도 만들지 않음 403",
       "request": {
         "method": "POST",
         "header": [
@@ -456,7 +476,7 @@
         "url": "{{base}}/api/maps",
         "body": {
           "mode": "raw",
-          "raw": "{\"workId\": \"{{workId}}\"}"
+          "raw": "{\"workId\": 1}"
         }
       },
       "event": [
@@ -465,29 +485,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('201', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('mapId', pm.response.json().id);",
-              "pm.test('주인', () => pm.expect(pm.response.json().role).to.eql('owner'));",
-              "pm.test('비공개', () => pm.expect(pm.response.json().visibility).to.eql('private'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "주인은 읽기 200",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{base}}/api/maps/{{mapId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200', () => pm.response.to.have.status(200));"
+              "pm.test('403', () => pm.response.to.have.status(403));"
             ]
           }
         }
@@ -553,11 +551,11 @@
       ]
     },
     {
-      "name": "비회원은 비공개 관계도 404",
+      "name": "비회원은 없는 관계도 404",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{base}}/api/maps/{{mapId}}"
+        "url": "{{base}}/api/maps/999999999"
       },
       "event": [
         {
@@ -581,7 +579,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{base}}/api/maps/{{mapId}}/snapshots",
+        "url": "{{base}}/api/maps/999999999/snapshots",
         "body": {
           "mode": "raw",
           "raw": "{\"name\": \"몰래\"}"

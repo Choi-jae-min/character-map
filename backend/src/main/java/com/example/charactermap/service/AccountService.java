@@ -6,11 +6,13 @@ import com.example.charactermap.domain.Account;
 import com.example.charactermap.domain.AccountToken;
 import com.example.charactermap.domain.AccountToken.Kind;
 import com.example.charactermap.domain.RelMap;
+import com.example.charactermap.domain.Work;
 import com.example.charactermap.mail.Outbox;
 import com.example.charactermap.repository.AccountRepository;
 import com.example.charactermap.repository.MapRepository;
 import com.example.charactermap.repository.MemberRepository;
 import com.example.charactermap.repository.TokenRepository;
+import com.example.charactermap.repository.WorkRepository;
 import com.example.charactermap.security.AccountEnded;
 import com.example.charactermap.security.Login;
 import com.example.charactermap.security.RateLimiter;
@@ -49,6 +51,7 @@ public class AccountService {
     private final TokenRepository tokens;
     private final MapRepository maps;
     private final MemberRepository members;
+    private final WorkRepository works;
     private final PasswordEncoder encoder;
     private final Outbox outbox;
     private final RateLimiter limiter;
@@ -58,12 +61,14 @@ public class AccountService {
     private final String dummyHash;
 
     public AccountService(AccountRepository accounts, TokenRepository tokens, MapRepository maps, MemberRepository members,
+                          WorkRepository works,
                           PasswordEncoder encoder, Outbox outbox, RateLimiter limiter, ApplicationEventPublisher events,
                           @Value("${app.terms-version}") String termsVersion) {
         this.accounts = accounts;
         this.tokens = tokens;
         this.maps = maps;
         this.members = members;
+        this.works = works;
         this.encoder = encoder;
         this.outbox = outbox;
         this.limiter = limiter;
@@ -112,13 +117,21 @@ public class AccountService {
     /** 아이디·비밀번호 확인. 틀리면 어느 쪽이 틀렸는지 알려 주지 않는다. */
     @Transactional(readOnly = true)
     public Login login(String rawUsername, String password, String ip) {
+        return login(rawUsername, password, ip, false);
+    }
+
+    /**
+     * 로그인. 운영자 계정은 운영자 입구(adminEntry=true)로만, 일반 회원은 일반 입구로만 들어온다 (2026-12-10 결정).
+     * 입구가 맞지 않아도 비밀번호가 틀린 것과 같은 안내를 보내서, 어느 아이디가 운영자인지 알려 주지 않는다.
+     */
+    public Login login(String rawUsername, String password, String ip, boolean adminEntry) {
         limiter.check(Rule.LOGIN_IP, ip);
         String username = rawUsername == null ? "" : rawUsername.strip();
         limiter.check(Rule.LOGIN_NAME, username);
         Account a = accounts.findByUsername(username).orElse(null);
         String hash = a == null || a.getPasswordHash() == null ? dummyHash : a.getPasswordHash();
         boolean ok = password != null && encoder.matches(password, hash);
-        if (a == null || a.getPasswordHash() == null || !ok) {
+        if (a == null || a.getPasswordHash() == null || !ok || a.isAdmin() != adminEntry) {
             throw new ApiError(HttpStatus.UNAUTHORIZED, "BAD_LOGIN", "아이디 또는 비밀번호가 맞지 않아요.");
         }
         if (!a.isVerified()) {
@@ -183,6 +196,11 @@ public class AccountService {
         if (a.isAdmin()) throw ApiError.forbidden("운영자 계정은 탈퇴할 수 없어요.");
         List<RelMap> owned = maps.findByOwnerIdOrderByUpdatedAtDesc(a.getId());
         maps.deleteAll(owned);
+        maps.flush();
+        // 내가 만든 작품도 지운다 (그 작품의 관계도는 모두 내 것이라 위에서 지워졌다)
+        for (Work w : works.findByOwnerId(a.getId())) {
+            if (maps.findByWorkIdOrderByUpdatedAtDesc(w.getId()).isEmpty()) works.delete(w);
+        }
         members.deleteByAccountId(a.getId());
         tokens.deleteByAccount(a);
         accounts.delete(a);

@@ -7,6 +7,7 @@ import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 
  * - /works/{작품 id} 작품 페이지 (전체 공개 관계도 목록)
  * - /terms, /privacy 이용약관, 개인정보처리방침 (초안)
  * - /login /signup /verify /forgot /reset /account /invites/{id} 계정 화면 (디자인 16장)
+ * - /admin/login 운영자 전용 로그인
  */
 const ACCOUNT = ['login', 'signup', 'verify', 'forgot', 'reset', 'account'] as const
 export type AccountPage = (typeof ACCOUNT)[number]
@@ -19,6 +20,7 @@ export type Route =
   | { page: AccountPage }
   | { page: 'terms' }
   | { page: 'privacy' }
+  | { page: 'admin-login' }
 
 export function parseRoute(pathname: string, search: string): Route {
   const m = pathname.match(/^\/maps\/(\d+)\/?$/)
@@ -34,6 +36,7 @@ export function parseRoute(pathname: string, search: string): Route {
   if (a) return { page: a }
   if (pathname === '/terms') return { page: 'terms' }
   if (pathname === '/privacy') return { page: 'privacy' }
+  if (pathname === '/admin/login') return { page: 'admin-login' }
   return { page: 'home' }
 }
 

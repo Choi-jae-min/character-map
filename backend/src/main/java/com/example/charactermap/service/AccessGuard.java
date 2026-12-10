@@ -13,16 +13,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 관계도마다 누가 무엇을 할 수 있는지 (정책 5장 권한 표).
+ * 관계도마다 누가 무엇을 할 수 있는지 (정책 5장 권한 표, 2026-12-10 결정).
  * - 볼 수 없는 관계도는 있는지조차 알리지 않게 404
  * - 볼 수는 있지만 고칠 수 없으면 403, 비회원이 고치려 하면 401
- * 운영자도 남의 비공개 관계도는 볼 수 없다. 신고로 내린 관계도는 비공개처럼 동작한다 (9장).
+ * - 운영자(ADMIN)는 모든 관계도를 볼 수 있지만 고칠 수는 없다. 운영자가 쓰는 건 강제 삭제(AdminService)뿐이다.
+ *   운영자 계정이 그 관계도의 작성자·공동작업자여도 운영자 역할이 먼저다: 고치기·연산·실시간 연결 모두 403.
+ * 신고로 내린 관계도는 비공개처럼 동작한다 (9장).
  */
 @Component
 @Transactional(readOnly = true)
 public class AccessGuard {
     public enum Role {
-        OWNER, EDITOR, VIEWER, NONE;
+        OWNER, EDITOR, VIEWER, ADMIN, NONE;
 
         public boolean canEdit() { return this == OWNER || this == EDITOR; }
         public boolean canRead() { return this != NONE; }
@@ -41,22 +43,23 @@ public class AccessGuard {
         this.affiliations = affiliations;
     }
 
-    public Role role(RelMap m, Long userId) {
-        if (userId != null) {
-            if (m.getOwner().getId().equals(userId)) return Role.OWNER;
-            if (members.existsByMapIdAndAccountId(m.getId(), userId)) return Role.EDITOR;
+    public Role role(RelMap m, Login login) {
+        if (login != null) {
+            if (login.admin()) return Role.ADMIN; // 작성자·멤버여도 운영자는 읽기만
+            if (m.getOwner().getId().equals(login.id())) return Role.OWNER;
+            if (members.existsByMapIdAndAccountId(m.getId(), login.id())) return Role.EDITOR;
         }
         return m.isOpen() ? Role.VIEWER : Role.NONE;
     }
 
     public Role role(Long mapId) {
-        return role(maps.getOrThrow(mapId), CurrentUser.idOrNull());
+        return role(maps.getOrThrow(mapId), CurrentUser.get().orElse(null));
     }
 
     /** 볼 수 있으면 역할을, 아니면 404. */
     public Role read(Long mapId) {
         RelMap m = maps.getOrThrow(mapId);
-        Role r = role(m, CurrentUser.idOrNull());
+        Role r = role(m, CurrentUser.get().orElse(null));
         if (!r.canRead()) throw new NotFoundException("관계도가 없어요: " + mapId);
         return r;
     }
@@ -64,7 +67,7 @@ public class AccessGuard {
     public Role edit(Long mapId) {
         Login login = CurrentUser.get().orElse(null);
         RelMap m = maps.getOrThrow(mapId);
-        Role r = role(m, login == null ? null : login.id());
+        Role r = role(m, login);
         if (r.canEdit()) return r;
         if (!r.canRead()) throw new NotFoundException("관계도가 없어요: " + mapId);
         if (login == null) throw ApiError.loginRequired();
@@ -88,6 +91,11 @@ public class AccessGuard {
     public Role editSnapshot(Long snapshotId) { return edit(mapOfSnapshot(snapshotId)); }
 
     public Role editAffiliation(Long affiliationId) { return edit(mapOfAffiliation(affiliationId)); }
+
+    /** 운영자 계정은 내용을 만들거나 고치지 않는다 (작품·관계도 만들기, 초대 받기 포함). */
+    public static void requireNotAdmin() {
+        if (CurrentUser.require().admin()) throw ApiError.forbidden("운영자 계정은 내용을 만들거나 고칠 수 없어요.");
+    }
 
     public static void requireAdmin() {
         if (!CurrentUser.require().admin()) throw ApiError.forbidden("운영자만 할 수 있어요.");

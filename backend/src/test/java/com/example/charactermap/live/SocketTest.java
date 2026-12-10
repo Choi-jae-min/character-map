@@ -84,8 +84,16 @@ class SocketTest extends ApiTest {
         }
 
         Browser login(String username, String password) throws Exception {
+            return login("/api/auth/login", username, password);
+        }
+
+        Browser loginAdmin() throws Exception {
+            return login("/api/auth/admin/login", "boss", "admin-pass-1234");
+        }
+
+        Browser login(String path, String username, String password) throws Exception {
             call("GET", "/api/auth/me", null);
-            HttpResponse<String> r = call("POST", "/api/auth/login",
+            HttpResponse<String> r = call("POST", path,
                     "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}");
             assertThat(r.statusCode()).isEqualTo(200);
             return this;
@@ -233,13 +241,32 @@ class SocketTest extends ApiTest {
         assertThat(o.refused(ORIGIN, mapId)).isEqualTo(101);
     }
 
-    /** 운영자도 멤버가 아니면 붙지 못한다: 비공개는 404(있는지도 모름), 공개는 403 (정책 5장 권한 표). */
+    /** 운영자도 멤버가 아니면 붙지 못한다: 모든 관계도를 볼 수는 있지만 고칠 수 없어서 403 (정책 5장 권한 표). */
     @Test
     void adminWhoIsNotMemberCannotConnect() throws Exception {
-        Browser admin = new Browser().login("boss", "admin-pass-1234");
-        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(404);
+        Browser admin = new Browser().loginAdmin();
+        assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
         visibility(Visibility.PUBLIC);
         assertThat(admin.refused(ORIGIN, mapId)).isEqualTo(403);
+    }
+
+    /** 운영자 계정이 작성자이거나 공동작업자여도 실시간 연결은 403 (운영자 역할이 먼저, 2026-12-10 결정). */
+    @Test
+    void adminWhoOwnsOrIsMemberCannotConnect() throws Exception {
+        Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElseThrow();
+        long[] ids = new long[2];
+        tx.executeWithoutResult(s -> {
+            RelMap own = new RelMap(works.save(new Work("운영자 작성")), admin);
+            own.addSnapshot("처음", "");
+            maps.save(own);
+            members.save(new MapMember(maps.getOrThrow(mapId), admin, 2));
+            ids[0] = own.getId();
+            ids[1] = mapId;
+        });
+        Browser b = new Browser().loginAdmin();
+        assertThat(b.refused(ORIGIN, ids[0])).isEqualTo(403);
+        assertThat(b.refused(ORIGIN, ids[1])).isEqualTo(403);
+        assertThat(b.call("GET", "/api/maps/" + ids[1] + "/ops?after=0", null).statusCode()).isEqualTo(403);
     }
 
     /** 세션이 만료되면(7일, 서버가 지움) 그 세션의 연결이 4401로 끊기고 다시 붙지 못한다. */
@@ -328,6 +355,44 @@ class SocketTest extends ApiTest {
         assertThat(ec.closeCode()).isEqualTo(4403);
         assertThat(e.refused(ORIGIN, mapId)).isEqualTo(404);
         assertThat(oc.ws.isOutputClosed()).isFalse();
+    }
+
+    /**
+     * 역할별 실시간 연결과 다시 연결 (정책 5장, 2026-12-10): 작성자·공동작업자만 붙고 놓친 연산을 받는다.
+     * 빠진 멤버는 열린 연결이 바로 끊기고, 같은 세션으로 다시 붙거나(hello) 놓친 연산·비공개 내용을 받을 수 없다.
+     */
+    @Test
+    void socketAndReplayFollowRoles() throws Exception {
+        Browser o = new Browser().login(owner), e = new Browser().login(editor), s = new Browser().login(stranger);
+        Browser a = new Browser().loginAdmin(), anon = new Browser();
+        o.op("{\"type\":\"card.add\",\"snapshotId\":" + snapId + ",\"name\":\"가\"}");
+        for (Visibility v : Visibility.values()) {
+            visibility(v);
+            boolean open = v == Visibility.PUBLIC;
+            assertThat(o.refused(ORIGIN, mapId)).isEqualTo(101);
+            assertThat(e.refused(ORIGIN, mapId)).isEqualTo(101);
+            assertThat(s.refused(ORIGIN, mapId)).isEqualTo(open ? 403 : 404);
+            assertThat(a.refused(ORIGIN, mapId)).isEqualTo(403);
+            assertThat(anon.refused(ORIGIN, mapId)).isEqualTo(401);
+            assertThat(e.call("GET", "/api/maps/" + mapId + "/ops?after=0", null).statusCode()).isEqualTo(200);
+            assertThat(s.call("GET", "/api/maps/" + mapId + "/ops?after=0", null).statusCode()).isEqualTo(open ? 403 : 404);
+            assertThat(a.call("GET", "/api/maps/" + mapId + "/ops?after=0", null).statusCode()).isEqualTo(403);
+        }
+        visibility(Visibility.PRIVATE);
+        Conn ec = e.connect();
+        ec.send("{\"t\":\"hello\",\"after\":0}");
+        assertThat(ec.next("replay").path("ops").size()).isEqualTo(1);
+
+        assertThat(o.call("DELETE", "/api/maps/" + mapId + "/members/" + editor.getId(), null).statusCode()).isEqualTo(204);
+        assertThat(ec.closeCode()).isEqualTo(4403);
+        assertThat(e.refused(ORIGIN, mapId)).isEqualTo(404);
+        assertThat(e.call("GET", "/api/maps/" + mapId + "/ops?after=0", null).statusCode()).isEqualTo(404);
+        assertThat(e.call("GET", "/api/maps/" + mapId, null).statusCode()).isEqualTo(404);
+        assertThat(e.call("GET", "/api/snapshots/" + snapId, null).statusCode()).isEqualTo(404);
+        assertThat(e.call("POST", "/api/maps/" + mapId + "/ops",
+                "{\"clientOpId\":\"gone1\",\"type\":\"card.add\",\"snapshotId\":" + snapId + ",\"name\":\"나\"}").statusCode()).isEqualTo(404);
+        visibility(Visibility.PUBLIC);
+        assertThat(e.refused(ORIGIN, mapId)).isEqualTo(403); // 공개여도 보기만
     }
 
     @Test

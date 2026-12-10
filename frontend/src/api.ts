@@ -31,7 +31,8 @@ export function setReadOnly(on: boolean) {
 }
 
 export async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
-  if (readOnly && method !== 'GET' && !url.startsWith('/api/auth/')) throw new ApiError('읽기 전용이에요.', 0, 'READ_ONLY')
+  // 읽기 전용 화면에서도 로그인·로그아웃과 운영자 강제 삭제(/api/admin)는 보낸다. 서버가 다시 권한을 본다.
+  if (readOnly && method !== 'GET' && !url.startsWith('/api/auth/') && !url.startsWith('/api/admin/')) throw new ApiError('읽기 전용이에요.', 0, 'READ_ONLY')
   const headers: Record<string, string> = {}
   if (raw) headers['Content-Type'] = raw.type
   else if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -68,12 +69,12 @@ export const api = {
   home: () => call<HomeData>('GET', '/api/home'),
   works: (q?: string) => call<WorkSummary[]>('GET', q?.trim() ? `/api/works?q=${encodeURIComponent(q.trim())}` : '/api/works'),
   createWork: (title: string, genre?: string | null) => call<WorkInfo>('POST', '/api/works', { title, genre: genre?.trim() || null }),
-  renameWork: (id: number, title: string) => call<WorkInfo>('PATCH', `/api/works/${id}`, { title }),
   /** 장르 바꾸기. 빈 글자면 장르를 지운다. */
-  setGenre: (id: number, genre: string) => call<WorkInfo>('PATCH', `/api/works/${id}`, { genre: genre.trim() }),
 
   /** 작품 페이지 (전체 공개 관계도, 시점 이름·회차만) */
   workPage: (id: number) => call<WorkPage>('GET', `/api/works/${id}/maps`),
+  updateWork: (id: number, title: string, genre: string) =>
+    call<WorkInfo>('PATCH', `/api/works/${id}`, { title, genre: genre.trim() }),
 
   map: (id: number) => call<MapDetail>('GET', `/api/maps/${id}`),
   /** 확인 창용: 작품 이름과 시점 이름·회차만 */

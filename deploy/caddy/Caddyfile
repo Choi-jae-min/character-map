@@ -19,7 +19,9 @@
 }
 
 {$DEV_HOST} {
-	# 로그인 기능이 생기기 전까지 dev는 비밀번호로 잠근다 (deploy.sh가 만든 파일).
+	# dev 입구 잠금 (deploy.sh → dev-entrance.sh가 만든 파일). 기본은 basic_auth로 잠금이고,
+	# Parameter Store DEV_ENTRANCE=open 일 때만 빈 파일이 되어 풀린다 (deploy/README.md "dev 입구 풀기").
+	# 풀린 뒤에도 볼 수 있는지·고칠 수 있는지는 백엔드가 요청마다 정한다 (docs/POLICY.md 5장).
 	import /etc/caddy-generated/dev-auth.caddy
 	import body_limits
 	handle /api/* {

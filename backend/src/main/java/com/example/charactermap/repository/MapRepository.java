@@ -17,6 +17,8 @@ public interface MapRepository extends JpaRepository<RelMap, Long> {
 
     List<RelMap> findByOwnerIdOrderByUpdatedAtDesc(Long ownerId);
 
+    boolean existsByWorkId(Long workId);
+
     /** 작품 페이지: 전체 공개이고 신고로 내려가지 않은 관계도. */
     @Query("select m from RelMap m where m.work.id = :workId and m.visibility = com.example.charactermap.domain.Visibility.PUBLIC and m.hiddenAt is null")
     List<RelMap> findOpenByWork(Long workId);

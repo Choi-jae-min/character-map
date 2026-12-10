@@ -9,6 +9,7 @@ import { suggestColor, ENDED, PLAIN } from './palette'
 import { useTheme } from './theme'
 import { exportPng } from './exportImage'
 import type { Affiliation, Card, Direction, MapBrief, MapDetail, Point, Relation, RelationRow, SnapshotDetail, SnapshotInfo } from './types'
+import { canEditRole } from './types'
 import { RelationMap } from './components/RelationMap'
 import { Header } from './components/Header'
 import { Link, mapPath, navigate } from './router'
@@ -23,6 +24,7 @@ import { SpoilerGate, seen } from './share/SpoilerGate'
 import { ShareDialog } from './share/ShareDialog'
 import { ExportDialog } from './share/ExportDialog'
 import { ViewPanel } from './share/ViewPanel'
+import { AdminPanel } from './share/AdminPanel'
 import type { DragEvent, Op, OpEvent } from './live/ops'
 import { ENDED as LIVE_ENDED, useLive } from './live/useLive'
 import { ConflictDialog, type Conflict } from './live/ConflictDialog'
@@ -243,7 +245,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
     if (code === 4401) refresh()
   }, [])
 
-  const canEdit = !!work && work.role !== 'viewer'
+  const canEdit = !!work && canEditRole(work.role)
   const live = useLive(mapId, canEdit && !loadError, work?.version ?? 0, { onOp: applyEvent, onDrag, onReload: resync, onEnded })
 
   /** 연산 하나 보내기. 충돌이면 화면을 서버 값으로 바꾸고 고르게 한다. 다른 실패면 서버 값으로 다시 맞춘다. */
@@ -324,7 +326,7 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
         setLoadError(status === 404 ? '이 관계도를 찾지 못했어요. 비공개이거나 지워졌을 수 있어요.' : '서버에 연결하지 못했어요.')
         return
       }
-      readOnlyRef.current = b.role === 'viewer'
+      readOnlyRef.current = !canEditRole(b.role)
       setReadOnly(readOnlyRef.current)
       const s = b.snapshots.find((x) => x.id === snapId) ?? b.snapshots[b.snapshots.length - 1]
       const open = async () => {
@@ -784,7 +786,10 @@ export default function App({ mapId, snapId }: { mapId: number; snapId: number |
             {actionError}
           </p>
         )}
-        {work && !canEdit && <ViewPanel owner={work.owner} relations={relations} selected={selCard} signedIn={!!user} />}
+        {work && !canEdit && (
+          <ViewPanel owner={work.owner} relations={relations} selected={selCard} signedIn={!!user} admin={work.role === 'admin'} />
+        )}
+        {work && work.role === 'admin' && <AdminPanel mapId={work.id} card={selCard} />}
         {canEdit && selCard && snap && (
           <PersonPanel
             key={selCard.name}

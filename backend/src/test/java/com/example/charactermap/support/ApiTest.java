@@ -60,9 +60,18 @@ public abstract class ApiTest {
         return login(a.getUsername(), "password-123");
     }
 
+    /** 운영자(시험 설정의 boss)는 운영자 입구로만 들어온다. */
+    protected MockHttpSession loginAdmin() throws Exception {
+        return login("/api/auth/admin/login", "boss", "admin-pass-1234");
+    }
+
     protected MockHttpSession login(String username, String password) throws Exception {
+        return login("/api/auth/login", username, password);
+    }
+
+    private MockHttpSession login(String path, String username, String password) throws Exception {
         MockHttpSession session = new MockHttpSession();
-        mvc.perform(json(post("/api/auth/login"), "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}")
+        mvc.perform(json(post(path), "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}")
                         .session(session).with(csrf()).with(ip("10.9.9." + SEQ.incrementAndGet() % 250)))
                 .andExpect(status().isOk());
         return session;

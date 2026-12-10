@@ -140,7 +140,8 @@ class ShareTest extends ApiTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FULL"))
                 .andExpect(jsonPath("$.detail").value(containsString("정원이 찼어요")));
         // 꽉 차면 새 초대도 막는다
-        mvc.perform(json(post("/api/maps/" + mapId + "/invites"), "{\"email\":\"boss@example.com\"}").session(ownerS).with(csrf()))
+        mvc.perform(json(post("/api/maps/" + mapId + "/invites"), "{\"email\":\"" + member("late").getEmail() + "\"}")
+                        .session(ownerS).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FULL"));
         // 공동작업자는 다른 사람을 내보낼 수 없고 스스로 나갈 수 있다
         mvc.perform(delete("/api/maps/" + mapId + "/members/" + other.getId()).session(friendS).with(csrf())).andExpect(status().isForbidden());
@@ -200,33 +201,27 @@ class ShareTest extends ApiTest {
                 .andExpect(jsonPath("$.maps[*].mapId", contains((int) ids[1], (int) mapId, (int) ids[0])));
     }
 
+    /**
+     * 운영자는 내용을 고치지 않는다 (2026-12-10 결정): 신고로 내림·풀어 줌 API가 없고, 공개 범위도 바꿀 수 없다.
+     * 이미 내려가 있는 관계도(예전 데이터)는 비공개처럼 동작하고 작성자가 다시 공개할 수 없다.
+     */
     @Test
-    void adminHideAndUnhide() throws Exception {
-        MockHttpSession boss = login("boss", "admin-pass-1234");
+    void adminCannotHideUnhideOrChangeVisibility() throws Exception {
+        MockHttpSession boss = loginAdmin();
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"public\"}").session(ownerS).with(csrf()));
-        // 운영자만
-        mvc.perform(json(post("/api/admin/maps/" + mapId + "/hide"), "{\"reason\":\"x\"}").session(ownerS).with(csrf()))
-                .andExpect(status().isForbidden());
         mvc.perform(json(post("/api/admin/maps/" + mapId + "/hide"), "{\"reason\":\"저작권 신고\"}").session(boss).with(csrf()))
-                .andExpect(status().isNoContent());
-        // 비공개처럼: 비회원·비멤버는 못 보고 작품 페이지에서 빠진다
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/maps/" + mapId + "/unhide").session(boss).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"private\"}").session(boss).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/maps/" + mapId)).andExpect(status().isOk()).andExpect(jsonPath("$.visibility").value("public"));
+
+        tx.executeWithoutResult(t -> maps.getOrThrow(mapId).hide("예전 신고"));
         mvc.perform(get("/api/maps/" + mapId)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/maps/" + mapId).session(otherS)).andExpect(status().isNotFound());
         mvc.perform(get("/api/works/" + workId + "/maps")).andExpect(jsonPath("$.maps", hasSize(0)));
-        // 작성자는 사유를 보고 계속 고칠 수 있지만 다시 공개할 수 없다
-        mvc.perform(get("/api/maps/" + mapId).session(ownerS)).andExpect(jsonPath("$.hidden").value("저작권 신고"));
+        mvc.perform(get("/api/maps/" + mapId).session(ownerS)).andExpect(jsonPath("$.hidden").value("예전 신고"));
         mvc.perform(json(patch("/api/maps/" + mapId), "{\"visibility\":\"public\"}").session(ownerS).with(csrf()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("HIDDEN"));
-        mvc.perform(json(post("/api/maps/" + mapId + "/ops"), "{\"clientOpId\":\"h1\",\"type\":\"snapshot.update\",\"id\":" + snapId + ",\"rev\":1,\"name\":\"1부 끝\"}")
-                .session(ownerS).with(csrf())).andExpect(status().isOk());
-        assertThat(mailer.recent().get(0).to()).isEqualTo(owner.getEmail());
-        assertThat(mailer.recent().get(0).text()).contains("저작권 신고");
-        // 풀면 비공개로 돌아간다
-        mvc.perform(post("/api/admin/maps/" + mapId + "/unhide").session(boss).with(csrf())).andExpect(status().isNoContent());
-        mvc.perform(get("/api/maps/" + mapId).session(ownerS))
-                .andExpect(jsonPath("$.visibility").value("private")).andExpect(jsonPath("$.hidden").value(nullValue()));
-        mvc.perform(get("/api/admin/maps/" + mapId + "/log").session(boss))
-                .andExpect(jsonPath("$[*].action", contains("hide", "unhide")));
     }
 
     @Test

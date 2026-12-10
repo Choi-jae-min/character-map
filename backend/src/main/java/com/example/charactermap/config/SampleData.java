@@ -10,6 +10,7 @@ import com.example.charactermap.service.WorkService;
 import com.example.charactermap.web.dto.MapDetail;
 import com.example.charactermap.web.dto.Op;
 import com.example.charactermap.web.dto.WorkInfo;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,7 +18,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.*;
 
-/** DB가 비어 있을 때만 예시 작품과 관계도 하나를 넣는다. 직접 지어낸 예시. 작성자는 운영자 계정이고 비공개다 (정책 10장). */
+/**
+ * DB가 비어 있을 때만 예시 작품과 관계도 하나를 넣는다. 직접 지어낸 예시. 작성자는 운영자 계정이고 비공개다 (정책 10장).
+ * 내 컴퓨터(local)에서만 켠다 (app.sample-data=true). dev·운영은 끈다: 관계도를 모두 지운 뒤 다시 켜져도 예시가 되살아나지 않게.
+ */
 @Configuration
 public class SampleData {
     // 인물 A, 방향, 인물 B, 관계, 색, 주요 관계, 상태
@@ -49,13 +53,13 @@ public class SampleData {
     };
 
     @Bean
-    ApplicationRunner seed(WorkRepository works, AccountRepository accounts, WorkService workService, MapService mapService,
+    ApplicationRunner seed(@Value("${app.sample-data:false}") boolean enabled, WorkRepository works, AccountRepository accounts, WorkService workService, MapService mapService,
                           OpService ops, SnapshotService snapshots, JsonMapper json) {
         return args -> {
-            if (works.count() > 0) return;
+            if (!enabled || works.count() > 0) return;
             Account admin = accounts.findFirstByRoleOrderByIdAsc(Account.Role.ADMIN).orElse(null);
             if (admin == null) return;
-            WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지");
+            WorkInfo w = workService.create("검은 탑의 서기관 (예시)", "판타지", admin.getId());
             MapDetail m = mapService.create(w.id(), admin.getId(), "1부 끝");
             Long snap = m.snapshots().get(0).id();
             int[] n = {0};

@@ -12,7 +12,8 @@ interface Props {
 
 /**
  * 작품 검색 (정책 11장). 작품을 누르면 작품 페이지(6장)로 간다.
- * 같은 이름의 작품이 없을 때만 새로 만든다 (회원만, 비회원은 로그인 뒤 돌아옴).
+ * 새 작품 만들기는 늘 열려 있다: 같은 이름이 있어도 고르라고 하지 않고, 만들 때마다 따로인 작품이 된다 (2026-12-10 결정).
+ * 만들기는 회원만 (비회원은 로그인 뒤 돌아옴). 운영자 계정은 내용을 만들지 않아서 만들기 칸이 없다.
  */
 export function WorkSearch({ works, inputRef }: Props) {
   const { user } = useSession()
@@ -41,14 +42,8 @@ export function WorkSearch({ works, inputRef }: Props) {
     return () => clearTimeout(t)
   }, [key])
 
-  const exact = hits.find((w) => w.title.trim().toLowerCase() === key.toLowerCase())
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    // 같은 이름의 작품이 있으면 그 작품으로, 결과가 하나뿐이면 그 작품으로
-    const pick = exact ?? (hits.length === 1 ? hits[0] : null)
-    if (pick) go(pick)
-  }
-  const go = (w: WorkSummary) => navigate(workPath(w.id))
+  // 찾기 버튼·엔터는 목록만 보여 준다. 이름이 같다고 있는 작품으로 데려가지 않는다.
+  const submit = (e: FormEvent) => e.preventDefault()
   const create = async () => {
     if (!key || busy) return
     if (!user) return navigate(loginPath('/'))
@@ -102,7 +97,7 @@ export function WorkSearch({ works, inputRef }: Props) {
             </li>
           ))}
           {hits.length === 0 && <li className="mute small hit-empty">"{key}" 작품이 아직 없어요.</li>}
-          {!exact && (
+          {!user?.admin && (
             <li className="hit-new">
               <label className="vh" htmlFor="new-genre">
                 장르 (선택)

@@ -5,7 +5,7 @@
 #   backend-dev  : develop 브랜치 이미지
 #   backend-prod : main 브랜치 이미지 (로그인 기능이 들어간 뒤에 켠다)
 #   web-dev/prod : 화면(프론트 빌드 결과)만 담은 작은 Caddy
-#   caddy        : HTTPS 인증서 자동 발급 + /api 는 백엔드, 나머지는 화면으로 + dev 비밀번호 잠금
+#   caddy        : HTTPS 인증서 자동 발급 + /api 는 백엔드, 나머지는 화면으로
 #
 # 비밀번호는 deploy.sh가 Parameter Store에서 읽어 env/*.env 파일로 만든다 (저장소에는 없음).
 # 주소(DEV_HOST, PROD_HOST)는 deploy.sh가 만드는 .env 파일에서 읽는다.

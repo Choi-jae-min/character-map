@@ -60,7 +60,11 @@ SPRING_PROFILES_ACTIVE=dev DB_URL=jdbc:postgresql://localhost:5432/charactermap 
 - Flyway 전에 만든 DB(dev 서버, 내 컴퓨터 `backend/data/`)는 처음 켤 때 **V1로 baseline**을 잡고 V2부터 돌려요 (`baseline-on-migrate`, `baseline-version=1`). 빈 DB는 V1부터 돌려요.
 - 이전 시험: `./gradlew test --tests '*Migration*'` (H2는 늘, Postgres는 Docker가 있으면 Testcontainers로).
   - `V3__account.sql`: 계정 칸(비밀번호 해시·이메일·인증·약관 동의), 메일 토큰(`account_token`), 관계도 멤버(`map_member`)
-  - `V4__share.sql`: 초대(`invite`), 멤버 자리 번호(`seat` 1~2, `(map_id, seat)` 유일: 작성자 포함 3명), 신고로 내림(`map.hidden_at`), 운영자 처리 기록(`admin_log`)
+  - `V4__share.sql`: 초대(`invite`), 멤버 자리 번호(`seat` 1~2, `(map_id, seat)` 유일: 작성자 포함 3명), 신고로 내림(`map.hidden_at`, 지금은 쓰지 않음), 운영자 처리 기록(`admin_log`)
+  - `V6__admin_removal.sql`: 운영자 강제 삭제 기록(`admin_removal`). 외래 키 없이 남고, DB 트리거가 고치기·지우기를 막아요
+  - `V7__removal_scope.sql`: 강제 삭제 기록에 실제로 지운 범위(`scope`, 수와 번호만)
+  - `V8__work_owner.sql`: 작품마다 주인(`work.owner_id`). 여러 회원 관계도가 같이 가리키던 예전 작품은 관계도 작성자마다 나눠요
+  - `V9__work_per_map.sql`: 작품 하나에 관계도 하나. 같은 작성자의 관계도 여럿이 같이 가리키던 작품도 관계도마다 나눠요
 
 ### 계정과 로그인
 
@@ -120,11 +124,11 @@ backend/src/main/java/com/example/charactermap
 ├── service/      WorkService(작품·찾기·장르), MapService(관계도), HomeService(홈 내 관계도·숫자), SnapshotService(시점 읽기),
 │                 OpService(한 줄 단위 연산: 순서·충돌·중복 막기·기록), CardService(사진·공개 여부),
 │                 AccountService(가입·인증·로그인·재설정·탈퇴), AccessGuard(관계도마다 읽기·편집 권한),
-│                 ShareService(초대·수락·멤버·공개 범위·지우기), AdminService(신고로 내림)
+│                 ShareService(초대·수락·멤버·공개 범위·지우기), AdminService(운영자 강제 삭제·기록)
 ├── share/        AccessChanged (볼 수 있는 사람이 바뀜 → 실시간 연결 끊기)
 ├── live/         Hub(관계도별 연결 목록·알림·끊기), LiveSocket(/ws/maps/{id}), Handshake(세션·권한 확인), Peer, LiveConfig
 ├── security/     SecurityConfig(세션·CSRF·주소별 규칙), SessionCheck(비밀번호를 바꾸면 옛 세션 끊기), RateLimiter(횟수 제한),
-│                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정)
+│                 Tokens(토큰 만들기·해시), CurrentUser, AdminSetup(환경 변수로 운영자 계정을 처음 한 번만), AdminRotation(--rotate-admin-password로만 비밀번호 바꾸기)
 ├── mail/         Mailer: LogMailer(로그·파일, 기본), SesMailer(AWS SES), Outbox(실패해도 요청은 남기고 링크 붙이기)
 ├── web/          HomeController, WorkController, MapController, SnapshotController, CardController, OpController,
 │   │             AuthController, AccountController, InviteController, AdminController, ApiExceptionHandler (오류를 {detail, code} 응답으로)
@@ -178,10 +182,12 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 | GET | /api/invites · /api/invites/{id} | 받은 초대 |
 | POST | /api/invites/{id}/accept · decline | 수락(정원이 찼으면 409 FULL) / 거절 |
 | DELETE | /api/invites/{id} | 초대 취소 (작성자만) |
-| POST | /api/admin/maps/{id}/hide · unhide | 신고로 내림 `{reason}` / 풀기 (운영자만) |
+| POST | /api/auth/admin/login | 운영자 전용 로그인 (회원 로그인으로는 운영자가 못 들어와요) |
+| DELETE | /api/admin/maps/{id} · /api/admin/cards/{id}/photo · /api/admin/works/{id} | 운영자 강제 삭제 `{category, reason}` (PHOTO·NAME·COPYRIGHT, 이유 필수) |
+| GET | /api/admin/removals?mapId= | 강제 삭제 기록 (운영자만, 고치는 API는 없어요) |
 | GET | /api/home | 홈 내 관계도 목록(최근에 고친 순)과 숫자(인물·관계·작품) |
 | GET / POST | /api/works | 작품 목록(`?q=`로 제목 찾기, 장르·전체 공개 관계도 수) / 만들기 `{title, genre?}` |
-| GET / PATCH | /api/works/{id} | 공용 작품 정보 / 고치기 `{title?, genre?}` (운영자만, genre `""`는 장르 지우기) |
+| GET | /api/works/{id} | 공용 작품 정보 (같은 제목 작품도 따로따로) |
 | POST | /api/maps | 새 관계도 `{workId}` (빈 시점 "처음"과 함께) |
 | GET | /api/maps/{id} | 관계도(작품 정보, 작성자, 공개 범위, 시점·소속 목록) |
 | GET | /api/snapshots/{id} | 시점의 관계·인물 카드 (줄마다 `rev`) |
@@ -203,6 +209,6 @@ Postman으로 확인: `postman collection run docs/api/stage3.postman_collection
 6. 정책 문서와 약관·개인정보처리방침 초안
 7. 표 이전 도구(Flyway), 작품·관계도 분리, 시점 회차
 8. 계정: 가입, 이메일 인증, 로그인, 비밀번호 재설정, 탈퇴, API 권한 검사 (서버. 화면은 9단계)
-9. 공유·공개·화면: 초대(3명), 공개 범위, 작품 페이지, 공개 열람 확인 창, 계정 화면, 신고로 내림
+9. 공유·공개·화면: 초대(3명), 공개 범위, 작품 페이지, 공개 열람 확인 창, 계정 화면, 운영자 강제 삭제(2026-12-10 신고로 내림 대신)
 10. 3명 실시간 편집 (WebSocket) ✅ ([설계](docs/realtime.md), [부하 측정](docs/load/README.md))
 11. 그다음: 변경 기록·되돌리기, 복사해 가기, 좋아요, 수정 제안, 알림 센터, 신고 화면

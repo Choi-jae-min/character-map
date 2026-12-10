@@ -100,6 +100,7 @@ public class ShareService {
         Account who = accounts.findByEmail(email).filter(Account::isVerified)
                 .orElseThrow(() -> new ApiError(HttpStatus.NOT_FOUND, "NO_MEMBER",
                         "그 이메일로 가입한 회원이 없어요. 가입하고 이메일 인증을 마친 회원만 초대할 수 있어요."));
+        if (who.isAdmin()) throw ApiError.forbidden("운영자 계정은 공동작업자로 초대할 수 없어요. 운영자는 읽기만 해요.");
         RelMap m = maps.getOrThrow(mapId);
         if (who.getId().equals(m.getOwner().getId()) || members.existsByMapIdAndAccountId(mapId, who.getId())) {
             throw ApiError.conflict("ALREADY_MEMBER", "이미 이 관계도의 멤버예요.");
@@ -146,6 +147,7 @@ public class ShareService {
      */
     public InviteCard accept(Long inviteId, Long userId) {
         Invite i = mine(inviteId, userId);
+        if (i.getInvitee().isAdmin()) throw ApiError.forbidden("운영자 계정은 초대를 받을 수 없어요. 운영자는 읽기만 해요.");
         RelMap m = maps.lockById(i.getMap().getId()).orElseThrow(() -> new NotFoundException("관계도가 없어요."));
         if (members.existsByMapIdAndAccountId(m.getId(), userId)) { // 두 번 눌러도 한 번만
             if (i.getStatus() == Status.PENDING) i.close(Status.ACCEPTED);

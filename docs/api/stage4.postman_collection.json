@@ -2,7 +2,7 @@
   "info": {
     "name": "character-map 4단계 공유·공개",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "로컬 서버에 돌린다. 이메일 인증을 마친 회원 둘(userA·passA, userB·passB·emailB)과 운영자(admin·adminPass)를 --env-var로 넘긴다. COOKIE_SECURE=false (http)."
+    "description": "로컬 서버에 돌린다. 이메일 인증을 마친 회원 둘(userA·passA, userB·passB·emailB)과 운영자(admin·adminPass)를 --env-var로 넘긴다. COOKIE_SECURE=false (http).\n\n2026-12-10: 운영자 부분을 새 정책으로 (운영자 전용 로그인, 읽기만, 신고로 내림 없앰, 사유 필요한 강제 삭제와 기록)."
   },
   "event": [
     {
@@ -172,19 +172,19 @@
       ]
     },
     {
-      "name": "시점 회차 (clearEpisode 없이)",
+      "name": "시점 회차 (연산 snapshot.update)",
       "request": {
-        "method": "PATCH",
+        "method": "POST",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
           }
         ],
-        "url": "{{base}}/api/snapshots/{{snapId}}",
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
         "body": {
           "mode": "raw",
-          "raw": "{\"name\": \"1부 끝\", \"episode\": 120}"
+          "raw": "{\"clientOpId\": \"pm-ep-1\", \"type\": \"snapshot.update\", \"id\": {{snapId}}, \"rev\": 1, \"name\": \"1부 끝\", \"episode\": 120}"
         }
       },
       "event": [
@@ -194,7 +194,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('200', () => pm.response.to.have.status(200));",
-              "pm.test('회차', () => pm.expect(pm.response.json().episode).to.eql(120));"
+              "pm.test('회차', () => pm.expect(pm.response.json().data.episode).to.eql(120));"
             ]
           }
         }
@@ -678,7 +678,7 @@
       ]
     },
     {
-      "name": "운영자 로그인",
+      "name": "운영자 로그인 (운영자 전용 입구)",
       "request": {
         "method": "POST",
         "header": [
@@ -687,7 +687,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{base}}/api/auth/login",
+        "url": "{{base}}/api/auth/admin/login",
         "body": {
           "mode": "raw",
           "raw": "{\"username\": \"{{admin}}\", \"password\": \"{{adminPass}}\"}"
@@ -699,14 +699,63 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('200', () => pm.response.to.have.status(200));"
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('admin', () => pm.expect(pm.response.json().admin).to.eql(true));"
             ]
           }
         }
       ]
     },
     {
-      "name": "신고로 내림",
+      "name": "운영자는 읽기만 (role admin)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base}}/api/maps/{{mapId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('admin', () => pm.expect(pm.response.json().role).to.eql('admin'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "운영자 고치기는 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/maps/{{mapId}}/ops",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"clientOpId\": \"pm-admin-1\", \"type\": \"affiliation.add\", \"name\": \"운영자\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "신고로 내림 API는 없음 (404)",
       "request": {
         "method": "POST",
         "header": [
@@ -727,46 +776,54 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('204', () => pm.response.to.have.status(204));"
+              "pm.test('404', () => pm.response.to.have.status(404));"
             ]
           }
         }
       ]
     },
     {
-      "name": "내리면 작품 페이지에서 빠짐",
+      "name": "강제 삭제는 사유가 있어야 (400)",
       "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{base}}/api/works/{{workId}}/maps"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200', () => pm.response.to.have.status(200));",
-              "pm.test('비어 있음', () => pm.expect(pm.response.json().maps).to.have.length(0));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "풀어 줌",
-      "request": {
-        "method": "POST",
+        "method": "DELETE",
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
           }
         ],
-        "url": "{{base}}/api/admin/maps/{{mapId}}/unhide",
+        "url": "{{base}}/api/admin/maps/{{mapId}}",
         "body": {
           "mode": "raw",
-          "raw": "{}"
+          "raw": "{\"category\": \"copyright\", \"reason\": \" \"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "강제 삭제 (저작권)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/api/admin/maps/{{mapId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"copyright\", \"reason\": \"Postman 시험\"}"
         }
       },
       "event": [
@@ -782,11 +839,11 @@
       ]
     },
     {
-      "name": "처리 기록",
+      "name": "삭제 기록",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{base}}/api/admin/maps/{{mapId}}/log"
+        "url": "{{base}}/api/admin/removals?mapId={{mapId}}"
       },
       "event": [
         {
@@ -795,7 +852,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('200', () => pm.response.to.have.status(200));",
-              "pm.test('hide, unhide', () => pm.expect(pm.response.json().map(x => x.action)).to.eql(['hide', 'unhide']));"
+              "pm.test('map · copyright', () => { const r = pm.response.json(); pm.expect(r.length).to.eql(1); pm.expect(r[0].target).to.eql('map'); pm.expect(r[0].category).to.eql('copyright'); pm.expect(r[0].actor).to.eql(pm.variables.get('admin')); });"
             ]
           }
         }
@@ -840,7 +897,7 @@
       ]
     },
     {
-      "name": "풀면 비공개: 비회원 404",
+      "name": "지운 관계도: 비회원 404",
       "request": {
         "method": "GET",
         "header": [],
@@ -859,7 +916,7 @@
       ]
     },
     {
-      "name": "비공개 brief도 404",
+      "name": "지운 관계도 brief도 404",
       "request": {
         "method": "GET",
         "header": [],

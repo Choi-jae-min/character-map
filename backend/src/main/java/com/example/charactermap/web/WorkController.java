@@ -2,6 +2,7 @@ package com.example.charactermap.web;
 
 import com.example.charactermap.service.AccessGuard;
 import com.example.charactermap.service.WorkService;
+import com.example.charactermap.security.CurrentUser;
 import com.example.charactermap.web.dto.Requests.CreateWork;
 import com.example.charactermap.web.dto.Requests.UpdateWork;
 import com.example.charactermap.web.dto.WorkInfo;
@@ -13,7 +14,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** 공용 작품 정보 (정책 6장): 누구나 찾고, 회원은 등록하고, 고치기는 운영자만. */
+/**
+ * 작품 정보 (정책 6장): 누구나 찾고, 회원은 등록한다. 같은 이름이어도 만들 때마다 따로인 작품이고 만든 회원이 주인이다.
+ * 이름·장르는 주인과 그 작품 관계도의 공동작업자만 고친다 (PATCH). 운영자는 고치지 않고 강제 삭제(/api/admin)만 한다.
+ */
 @RestController
 @RequestMapping("/api/works")
 public class WorkController {
@@ -32,7 +36,14 @@ public class WorkController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WorkInfo create(@Valid @RequestBody CreateWork body) {
-        return works.create(body.title(), body.genre());
+        AccessGuard.requireNotAdmin();
+        return works.create(body.title(), body.genre(), CurrentUser.require().id());
+    }
+
+    /** 이름·장르 고치기: 주인·공동작업자만 (운영자·다른 회원 403). */
+    @PatchMapping("/{id}")
+    public WorkInfo update(@PathVariable Long id, @Valid @RequestBody UpdateWork body) {
+        return works.update(id, body.title(), body.genre(), CurrentUser.require());
     }
 
     @GetMapping("/{id}")
@@ -44,11 +55,5 @@ public class WorkController {
     @GetMapping("/{id}/maps")
     public WorkPage page(@PathVariable Long id) {
         return works.page(id);
-    }
-
-    @PatchMapping("/{id}")
-    public WorkInfo update(@PathVariable Long id, @Valid @RequestBody UpdateWork body) {
-        AccessGuard.requireAdmin();
-        return works.update(id, body.title(), body.genre());
     }
 }
