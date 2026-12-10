@@ -39,9 +39,9 @@ export function AdminPanel({ mapId, card }: { mapId: number; card: Card | null }
       navigate('/', { replace: true })
     })
   const removePhoto = (c: Card) =>
-    run(`"${c.name}" 사진을 이 관계도의 모든 시점에서 지워요.`, async () => {
-      const r = await call<{ removed: number }>('DELETE', `/api/admin/cards/${c.id}/photo`, body)
-      setMsg(`사진 ${r.removed}장을 지웠어요. 새로고침하면 반영돼요.`)
+    run(`지금 보고 있는 시점의 "${c.name}" 카드 사진 한 장만 지워요. 다른 시점의 사진은 그대로예요.`, async () => {
+      const r = await call<{ removed: number; cardIds: number[] }>('DELETE', `/api/admin/cards/${c.id}/photo`, body)
+      setMsg(`카드 ${r.cardIds.join(', ')}의 사진을 지웠어요. 새로고침하면 반영돼요.`)
     })
 
   return (
@@ -63,7 +63,7 @@ export function AdminPanel({ mapId, card }: { mapId: number; card: Card | null }
       </label>
       {card && card.photoVersion != null && category !== 'name' && (
         <button type="button" onClick={() => removePhoto(card)} disabled={!ready}>
-          "{card.name}" 사진 지우기
+          이 시점의 "{card.name}" 사진 지우기
         </button>
       )}
       <button type="button" className="danger" onClick={removeMap} disabled={!ready}>

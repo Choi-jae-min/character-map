@@ -15,6 +15,7 @@ import com.example.charactermap.mail.Outbox;
 import com.example.charactermap.repository.AdminLogRepository;
 import com.example.charactermap.repository.AdminRemovalRepository;
 import com.example.charactermap.repository.MapRepository;
+import com.example.charactermap.repository.MemberRepository;
 import com.example.charactermap.repository.WorkRepository;
 import com.example.charactermap.security.Login;
 import com.example.charactermap.share.AccessChanged;
@@ -40,6 +41,7 @@ public class AdminService {
     private static final Set<Category> WORK_CATEGORIES = Set.of(Category.NAME, Category.COPYRIGHT);
 
     private final MapRepository maps;
+    private final MemberRepository members;
     private final WorkRepository works;
     private final AdminLogRepository logs;
     private final AdminRemovalRepository removals;
@@ -48,9 +50,10 @@ public class AdminService {
     private final Outbox outbox;
     private final ApplicationEventPublisher events;
 
-    public AdminService(MapRepository maps, WorkRepository works, AdminLogRepository logs, AdminRemovalRepository removals,
+    public AdminService(MapRepository maps, MemberRepository members, WorkRepository works, AdminLogRepository logs, AdminRemovalRepository removals,
                         OpService ops, EntityManager em, Outbox outbox, ApplicationEventPublisher events) {
         this.maps = maps;
+        this.members = members;
         this.works = works;
         this.logs = logs;
         this.removals = removals;
@@ -85,8 +88,12 @@ public class AdminService {
     public void removeMap(long mapId, String category, String reason, Login admin) {
         Why w = why(category, reason, Set.of(Category.values()));
         RelMap m = maps.getOrThrow(mapId);
+        List<CharacterCard> cards = m.getSnapshots().stream().flatMap(s -> s.getCards().stream()).toList();
+        String scope = "관계도 " + m.getId() + " 전체: 시점 " + m.getSnapshots().size() + "개, 인물 카드 " + cards.size()
+                + "장, 사진 " + cards.stream().filter(CharacterCard::hasPhoto).count() + "장, 공동작업자 "
+                + members.countByMapId(m.getId()) + "명";
         removals.save(new AdminRemoval(admin.id(), admin.username(), Target.MAP, m.getWork().getId(), m.getId(), null, null,
-                w.category(), w.reason()));
+                w.category(), w.reason(), scope));
         String to = m.getOwner().getEmail();
         String title = m.getWork().getTitle();
         maps.delete(m);
@@ -99,26 +106,24 @@ public class AdminService {
     }
 
     /**
-     * 사진 지우기: 그 카드와, 같은 관계도의 다른 시점에 있는 같은 인물 카드의 사진을 함께 지운다
-     * (시점을 복사하면 사진도 복사되기 때문). 지운 카드마다 기록 한 줄. 내용(인물·관계·위치)은 그대로 둔다.
-     * @return 지운 사진 수
+     * 사진 지우기: 요청한 카드 번호의 사진 **하나만** 지운다 (2026-12-10 결정).
+     * 같은 관계도의 다른 시점에 같은 이름 카드가 있어도 넓히지 않는다. 일괄 선택 기능은 없다.
+     * 지운 카드 번호와 범위를 기록 한 줄로 남긴다. 내용(인물·관계·위치)은 그대로 둔다.
+     * @return 실제로 사진을 지운 카드 번호
      */
-    public int removePhoto(long cardId, String category, String reason, Login admin) {
+    public List<Long> removePhoto(long cardId, String category, String reason, Login admin) {
         Why w = why(category, reason, PHOTO_CATEGORIES);
         CharacterCard c = em.find(CharacterCard.class, cardId);
         if (c == null) throw new NotFoundException("인물 카드가 없어요: " + cardId);
-        RelMap m = c.getSnapshot().getMap();
-        String name = c.getName();
-        int n = 0;
-        for (Snapshot s : List.copyOf(m.getSnapshots())) {
-            CharacterCard x = s.findCard(name).orElse(null);
-            if (x == null || !x.hasPhoto()) continue;
-            removals.save(new AdminRemoval(admin.id(), admin.username(), Target.PHOTO, m.getWork().getId(), m.getId(),
-                    s.getId(), x.getId(), w.category(), w.reason()));
-            if (ops.removePhotoAsAdmin(x.getId(), admin.id(), admin.username())) n++;
+        Snapshot s = c.getSnapshot();
+        RelMap m = s.getMap();
+        if (!ops.removePhotoAsAdmin(c.getId(), admin.id(), admin.username())) {
+            throw new NotFoundException("이 카드에는 지울 사진이 없어요: " + cardId);
         }
-        if (n == 0) throw new NotFoundException("지울 사진이 없어요.");
-        return n;
+        removals.save(new AdminRemoval(admin.id(), admin.username(), Target.PHOTO, m.getWork().getId(), m.getId(),
+                s.getId(), c.getId(), w.category(), w.reason(),
+                "사진 1장: 카드 " + c.getId() + " (시점 " + s.getId() + "). 다른 시점의 카드는 그대로"));
+        return List.of(c.getId());
     }
 
     /** 작품 지우기 (이름·저작권 문제). 그 작품을 가리키는 관계도가 남아 있으면 409: 관계도를 먼저 지운다. */
@@ -130,7 +135,7 @@ public class AdminService {
             throw ApiError.conflict("WORK_HAS_MAPS", "이 작품의 관계도 " + left + "개를 먼저 지워 주세요.").with("maps", left);
         }
         removals.save(new AdminRemoval(admin.id(), admin.username(), Target.WORK, workId, null, null, null,
-                w.category(), w.reason()));
+                w.category(), w.reason(), "작품 " + workId + " 하나 (남은 관계도 0개)"));
         works.delete(work);
     }
 

@@ -336,11 +336,11 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     delete:
       tags: [admin]
-      summary: 사진 강제 삭제 (운영자만, 분류 photo·copyright). 같은 관계도의 모든 시점에서 같은 인물 사진을 지운다. 내용은 그대로.
-      description: 지운 카드마다 기록 한 줄, photo.delete 연산으로 남겨 열린 멤버 화면에도 반영된다. 지울 사진이 없으면 404.
+      summary: 사진 강제 삭제 (운영자만, 분류 photo·copyright). 그 카드 번호의 사진 하나만 지운다. 내용은 그대로.
+      description: 같은 이름의 다른 시점 카드로 넓히지 않는다(일괄 선택 없음). 지운 카드 번호와 범위(scope)를 기록 한 줄로 남기고, photo.delete 연산으로 열린 멤버 화면에도 반영한다. 그 카드에 사진이 없으면 404(기록도 남지 않음).
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Removal' } } } }
       responses:
-        '200': { description: 지움, content: { application/json: { schema: { type: object, properties: { removed: { type: integer } } } } } }
+        '200': { description: 지움, content: { application/json: { schema: { type: object, properties: { removed: { type: integer, description: '늘 1' }, cardIds: { type: array, items: { type: integer, format: int64 }, description: 실제로 사진을 지운 카드 번호 } } } } } }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -381,6 +381,7 @@ paths:
                     mapId: { type: [integer, 'null'], format: int64 }
                     snapshotId: { type: [integer, 'null'], format: int64 }
                     cardId: { type: [integer, 'null'], format: int64 }
+                    scope: { type: [string, 'null'], description: '실제로 지운 범위 (V7, 수와 번호만). 예: "사진 1장: 카드 12 (시점 3). 다른 시점의 카드는 그대로"' }
                     category: { type: string, enum: [photo, name, copyright] }
                     reason: { type: string }
                     at: { type: string, format: date-time }

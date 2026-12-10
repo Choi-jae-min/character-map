@@ -36,11 +36,12 @@ public class AdminController {
         admin.removeMap(id, b.category(), b.reason(), CurrentUser.require());
     }
 
-    /** 카드 사진 (같은 관계도의 다른 시점에 있는 같은 인물 사진도 함께). 사유는 photo·copyright만. */
+    /** 그 카드의 사진 하나만 (다른 시점의 같은 이름 카드로 넓히지 않음). 사유는 photo·copyright만. 지운 카드 번호를 돌려준다. */
     @DeleteMapping("/cards/{id}/photo")
-    public Map<String, Integer> removePhoto(@PathVariable Long id, @RequestBody(required = false) Removal body) {
+    public Map<String, Object> removePhoto(@PathVariable Long id, @RequestBody(required = false) Removal body) {
         Removal b = body == null ? new Removal(null, null) : body;
-        return Map.of("removed", admin.removePhoto(id, b.category(), b.reason(), CurrentUser.require()));
+        List<Long> ids = admin.removePhoto(id, b.category(), b.reason(), CurrentUser.require());
+        return Map.of("removed", ids.size(), "cardIds", ids);
     }
 
     /** 작품 (관계도가 남아 있으면 409). 사유는 name·copyright만. */
@@ -64,11 +65,11 @@ public class AdminController {
     }
 
     public record RemovalEntry(Long id, Long actorId, String actor, String target, Long workId, Long mapId, Long snapshotId,
-                               Long cardId, String category, String reason, LocalDateTime at) {
+                               Long cardId, String category, String reason, String scope, LocalDateTime at) {
         static RemovalEntry of(AdminRemoval r) {
             return new RemovalEntry(r.getId(), r.getActorId(), r.getActorUsername(), r.getTarget().name().toLowerCase(),
                     r.getWorkId(), r.getMapId(), r.getSnapshotId(), r.getCardId(), r.getCategory().name().toLowerCase(),
-                    r.getReason(), r.getCreatedAt());
+                    r.getReason(), r.getScope(), r.getCreatedAt());
         }
     }
 

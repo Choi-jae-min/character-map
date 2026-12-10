@@ -50,13 +50,17 @@ public class AdminRemoval {
     @Column(nullable = false, updatable = false, length = 500)
     private String reason;
 
+    /** 실제로 지운 범위 (V7). 예: "사진 1장: 카드 12 (시점 3)". 내용은 넣지 않는다. */
+    @Column(updatable = false, length = 500)
+    private String scope;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     protected AdminRemoval() {}
 
     public AdminRemoval(Long actorId, String actorUsername, Target target, Long workId, Long mapId, Long snapshotId,
-                        Long cardId, Category category, String reason) {
+                        Long cardId, Category category, String reason, String scope) {
         this.actorId = actorId;
         this.actorUsername = actorUsername;
         this.target = target;
@@ -66,6 +70,7 @@ public class AdminRemoval {
         this.cardId = cardId;
         this.category = category;
         this.reason = reason;
+        this.scope = scope;
     }
 
     public Long getId() { return id; }
@@ -78,5 +83,6 @@ public class AdminRemoval {
     public Long getCardId() { return cardId; }
     public Category getCategory() { return category; }
     public String getReason() { return reason; }
+    public String getScope() { return scope; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }
