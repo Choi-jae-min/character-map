@@ -31,7 +31,8 @@ export function setReadOnly(on: boolean) {
 }
 
 export async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
-  if (readOnly && method !== 'GET' && !url.startsWith('/api/auth/')) throw new ApiError('읽기 전용이에요.', 0, 'READ_ONLY')
+  // 읽기 전용 화면에서도 로그인·로그아웃과 운영자 강제 삭제(/api/admin)는 보낸다. 서버가 다시 권한을 본다.
+  if (readOnly && method !== 'GET' && !url.startsWith('/api/auth/') && !url.startsWith('/api/admin/')) throw new ApiError('읽기 전용이에요.', 0, 'READ_ONLY')
   const headers: Record<string, string> = {}
   if (raw) headers['Content-Type'] = raw.type
   else if (body !== undefined) headers['Content-Type'] = 'application/json'

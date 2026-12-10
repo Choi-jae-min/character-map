@@ -60,8 +60,14 @@ export interface SnapshotDetail {
 
 export type Visibility = 'private' | 'public'
 
-/** 지금 보는 사람의 역할 (정책 5장 권한 표). viewer는 공개 관계도를 읽기만 하는 비멤버. */
-export type Role = 'owner' | 'editor' | 'viewer'
+/**
+ * 지금 보는 사람의 역할 (정책 5장 권한 표). viewer는 공개 관계도를 읽기만 하는 비멤버.
+ * admin은 멤버가 아닌 운영자: 모든 관계도를 읽기만 하고, 강제 삭제만 할 수 있다 (2026-12-10 결정).
+ */
+export type Role = 'owner' | 'editor' | 'viewer' | 'admin'
+
+/** 고칠 수 있는 역할 (작성자·공동작업자). 운영자도 멤버가 아니면 고치지 못한다. */
+export const canEditRole = (r: Role | undefined | null) => r === 'owner' || r === 'editor'
 
 /** 관계도 하나: 가리키는 작품, 작성자, 공개 범위, 시점·소속 목록. hidden은 신고로 내린 사유. */
 export interface MapDetail {

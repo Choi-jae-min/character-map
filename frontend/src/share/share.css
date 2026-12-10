@@ -48,3 +48,9 @@ dialog.modal .edit-actions a { display: inline-flex; align-items: center; text-d
   background: var(--soft, rgba(127, 127, 127, 0.08));
   word-break: break-all;
 }
+/* 운영자 강제 삭제 칸 (정책 16장) */
+.admin-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 14px; border: 1px dashed var(--danger); border-radius: 12px; }
+.admin-panel h2 { margin: 0; font-size: 15px; }
+.admin-panel label { display: flex; flex-direction: column; gap: 4px; }
+.admin-panel select, .admin-panel textarea { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+.admin-panel button.danger { color: var(--danger); border-color: var(--danger); }
