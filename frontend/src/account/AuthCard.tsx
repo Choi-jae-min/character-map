@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ApiError } from '../api'
 import { SiteHeader } from '../home/SiteHeader'
 import { useTheme } from '../theme'
 import '../home/home.css'
@@ -59,5 +60,5 @@ export function Field(p: {
   )
 }
 
-/** 서버 오류를 글자로 */
-export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** 서버 오류를 글자로. 서버가 준 안내가 아니면(연결 끊김 등) 날 오류 대신 쉬운 말로 */
+export const errText = (e: unknown) => (e instanceof ApiError ? e.message : '잠시 문제가 생겼어요. 조금 뒤 다시 해 주세요.')
