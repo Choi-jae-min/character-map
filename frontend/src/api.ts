@@ -58,7 +58,9 @@ export async function call<T>(method: string, url: string, body?: unknown, raw?:
     }
     throw new ApiError(msg, res.status, code, body)
   }
-  return res.status === 204 ? (undefined as T) : res.json()
+  // 202·204처럼 본문 없이 끝나는 응답도 있다
+  const text = await res.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }
 
 const q = (name: string) => `name=${encodeURIComponent(name)}`
