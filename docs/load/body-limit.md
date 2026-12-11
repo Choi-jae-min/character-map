@@ -1,6 +1,6 @@
 # 요청 본문 크기 상한
 
-2026-12-09에 정했어요. 앱(Spring `BodyLimit` 필터)과 앞단 Caddy(`deploy/caddy/Caddyfile`)는 같은 값을 써요.
+2026-12-09에 정했어요. 앱(Spring `BodyLimit` 필터)과 앞단 Caddy(`deploy/caddy/Caddyfile`, 운영은 `deploy/prod-site.sh`가 같은 조각을 import)는 같은 값을 써요.
 
 ## 사진은 어떻게 올라가나
 
@@ -79,7 +79,29 @@ BACKEND_IMAGE=cm-backend:limit docker compose -p cm-limit -f deploy/compose.yaml
 정상: 화면 / 200, 연산 200, WebSocket 업그레이드 101
 ```
 
+### Caddy: 운영 설정 (`prod-site.caddy`)
+
+`deploy.sh prod`가 만드는 운영 사이트 조각은 `deploy/prod-site.sh`가 만들고, 맨 앞에 `import body_limits`가 있어요. dev와 **같은 조각**(`deploy/caddy/Caddyfile`의 `body_limits`)이라 경로·값이 따로 놀 수 없어요. `prod-site.caddy`는 그 `Caddyfile` 끝에서 `import`돼서 조각을 그대로 쓸 수 있어요.
+
+확인: `bash deploy/test/caddy-check.sh` (CI의 "운영 Caddy 설정 확인"도 같은 것). 서버·AWS·SSM은 건드리지 않아요. 조각을 임시 폴더에 만들어 서버와 같은 자리(`/etc/caddy`, `/etc/caddy-generated`)에 놓고 `caddy:2`로 `caddy validate`를 돌린 뒤, 그 설정으로 Caddy를 띄워 가짜 백엔드(`deploy/test/stub.py`, 받은 바이트 수를 돌려줌) 앞에서 curl로 보내요. 본문은 `Expect:` 없이 끝까지 보내요.
+
+로컬 결과, 2026-12-09:
+
+```
+caddy validate (http://prod.test)   : Valid configuration
+caddy validate (prod.example.com)   : Valid configuration
+photo PUT 2000000          : 200 received=2000000
+photo PUT 2000001          : 413
+ops POST 65536             : 200 received=65536
+ops POST 65537             : 413
+photo PUT chunked 2000000  : 200 received=2000000
+photo PUT chunked 2000001  : 413
+GET / 200, GET 사진 200, WebSocket 업그레이드 /ws/maps/1 101
+```
+
+`import body_limits`를 넣기 전에는 같은 시험에서 2000001·65537·chunked 2000001이 모두 200으로 백엔드까지 갔어요.
+
 ## 남은 것
 
-- 운영 사이트 설정은 `deploy.sh`가 `printf`로 만드는 `prod-site.caddy`라서 이번에 고친 `Caddyfile`의 `body_limits`가 들어가지 않아요. 이번 작업 범위가 `Caddyfile`만이라 그대로 뒀어요. 운영을 열 때 `prod-site.caddy`에 `import body_limits` 한 줄을 넣어야 해요. 그 전에도 앱의 `BodyLimit`이 같은 값으로 막아요.
+- 운영 서버에는 다음 `deploy.sh prod` 때 들어가요. 이번 작업에서는 서버를 건드리지 않았어요.
 - dev 서버의 Caddy는 다음 배포 때 `deploy.sh`의 `caddy reload`로 이 설정을 읽어요. 이번 작업에서는 서버를 건드리지 않았어요.

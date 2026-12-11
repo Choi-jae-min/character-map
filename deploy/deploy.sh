@@ -57,7 +57,8 @@ SQL
 # Caddy 설정 조각 만들기 (운영 주소만. dev 주소는 Caddyfile에 바로 적혀 있다)
 if [[ "$ENV" == prod ]]; then
   : "${PROD_HOST:?/charactermap/shared/PROD_HOST 가 없어요}"
-  printf '%s {\n\thandle /api/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle /ws/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle {\n\t\treverse_proxy web-prod:80\n\t}\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
+  # 내용은 prod-site.sh에 있다 (로컬에서 caddy validate·413 시험을 돌릴 수 있게 따로 뺐다).
+  bash ./prod-site.sh "$PROD_HOST" > env/caddy/prod-site.caddy
 fi
 find env/caddy -maxdepth 1 -name '*.caddy' -exec chmod 644 {} +; chmod 755 env/caddy
 
