@@ -60,16 +60,28 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 | `/charactermap/{env}/ADMIN_USERNAME` | String | 운영자 아이디 (영문 소문자·숫자·밑줄 4~20자) |
 | `/charactermap/{env}/ADMIN_PASSWORD` | SecureString | 운영자 비밀번호 (8~64자) |
 | `/charactermap/{env}/ADMIN_EMAIL` | String | 운영자 이메일 |
-| `/charactermap/{env}/APP_BASE_URL` | String | 메일 링크 앞부분, 예: `https://13-125-1-2.sslip.io` |
-| `/charactermap/{env}/MAIL_PROVIDER` | String | `log`(기본, 보내지 않음) 또는 `ses`. **도메인·발신 주소·SES 샌드박스 해제 전에는 `log`로 둬요** |
-| `/charactermap/{env}/MAIL_FROM` | String | 발신 주소 (SES에서 인증한 주소, **미정**) |
+| `/charactermap/{env}/APP_BASE_URL` | String | 메일 링크 앞부분 = **실제 사이트 주소**, 예: `https://13-125-1-2.sslip.io`. 없으면 링크가 `localhost`로 가요 |
+| `/charactermap/{env}/MAIL_PROVIDER` | String | `log`(기본, 보내지 않음), `smtp`(Gmail로 보냄) 또는 `ses`(나중에) |
+| `/charactermap/{env}/MAIL_FROM` | String | 발신 주소. `smtp`면 `MAIL_USERNAME`과 **같은 Gmail 주소**, `ses`면 SES에서 인증한 주소 |
+| `/charactermap/{env}/MAIL_USERNAME` | String | `smtp`: 보내는 Gmail 주소 |
+| `/charactermap/{env}/MAIL_PASSWORD` | SecureString | `smtp`: Gmail **앱 비밀번호** 16자 (띄어쓰기 없이) |
+| `/charactermap/{env}/MAIL_HOST` | String | `smtp`: 없으면 `smtp.gmail.com` |
+| `/charactermap/{env}/MAIL_PORT` | String | `smtp`: 없으면 `587` (STARTTLS) |
 | `/charactermap/{env}/MAIL_REGION` | String | SES 리전 (기본 `ap-northeast-2`) |
 
 `/charactermap/{env}/` 아래 값은 `deploy.sh`가 모두 읽어 백엔드 환경 변수로 넣어요. 새 값을 넣을 때 코드를 고칠 필요는 없어요.
 
 예전에 넣은 `/charactermap/dev/BASIC_AUTH_USER`·`BASIC_AUTH_PASSWORD`·`DEV_ENTRANCE`는 이제 쓰지 않아요 (아래 "사이트 입구"). 배포가 요구하지 않고, 남아 있어도 아무 효과가 없어요.
 
-메일(SES)을 켜려면 (공개 배포 전, **아직 안 함**):
+메일을 실제로 보내려면 (도메인·SES 없이) **Gmail SMTP**:
+1. 보낼 Gmail 계정에 2단계 인증을 켜고, Google 계정 → 보안 → 앱 비밀번호에서 하나 만들기 (계정 비밀번호가 아니에요)
+2. `MAIL_PROVIDER=smtp`, `MAIL_USERNAME`·`MAIL_FROM`=그 Gmail 주소(둘이 같아야 해요), `MAIL_PASSWORD`=앱 비밀번호(**SecureString**)
+3. `APP_BASE_URL`이 실제 사이트 주소인지 확인 (인증·재설정 링크가 `localhost`로 가지 않게)
+4. 다시 배포. `MAIL_FROM`이 비어 있으면 백엔드가 켜지지 않아요
+- Gmail은 하루 약 500통까지예요. 넘으면 하루 동안 보내기가 막혀요. 메일이 실패해도 가입·재설정 요청은 남고 사용자가 다시 보낼 수 있어요
+- 앱 비밀번호는 저장소·PR·로그·채팅에 쓰지 않아요. 바꾸면 Parameter Store 값만 바꾸고 다시 배포해요
+
+나중에 도메인이 생기면 메일(SES)로 바꿀 수 있어요 (공개 배포 전, **아직 안 함**):
 1. 도메인을 정하고 SES에서 도메인 인증(DKIM)
 2. SES 샌드박스 해제 신청 (해제 전에는 인증한 주소로만 보낼 수 있어요)
 3. 서버 IAM 역할에 [`iam-policy.json`](iam-policy.json)의 `SesSend` 권한(`SES_IDENTITY_ARN`을 바꿔서)
