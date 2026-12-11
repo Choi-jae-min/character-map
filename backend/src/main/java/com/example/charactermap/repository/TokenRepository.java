@@ -21,4 +21,9 @@ public interface TokenRepository extends JpaRepository<AccountToken, Long> {
     @Modifying
     @Query("delete from AccountToken t where t.account = :account")
     void deleteByAccount(Account account);
+
+    /** 다 쓴 토큰과 만료된 토큰을 지운다. cutoff 이전에 쓰였거나 만료된 것만. */
+    @Modifying
+    @Query("delete from AccountToken t where t.usedAt < :cutoff or t.expiresAt < :cutoff")
+    int deleteStale(LocalDateTime cutoff);
 }
