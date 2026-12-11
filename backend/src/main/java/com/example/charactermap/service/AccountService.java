@@ -94,12 +94,13 @@ public class AccountService {
         // 인증 안 된 계정은 자리를 막지 않는다: 남의 이메일로 미리 가입해 두는 것을 막으려고 지우고 새로 만든다
         Account byName = accounts.findByUsername(username).orElse(null);
         Account byEmail = accounts.findByEmail(email).orElse(null);
-        if (byName != null && byName.isVerified()) throw ApiError.conflict("USERNAME_TAKEN", "이미 쓰는 아이디예요.");
-        if (byEmail != null && byEmail.isVerified()) throw ApiError.conflict("EMAIL_TAKEN", "이미 가입한 이메일이에요. 비밀번호 찾기를 해 보세요.");
+        if (byName != null && byName.isVerified()) throw ApiError.usernameTaken();
+        if (byEmail != null && byEmail.isVerified()) throw ApiError.emailTaken();
         if (byName != null) dropPending(byName);
         if (byEmail != null && byEmail != byName) dropPending(byEmail);
-        accounts.flush();
-        Account a = accounts.save(Account.signUp(username, email, encoder.encode(s.password()), termsVersion));
+        accounts.flush(); // 지운 것을 먼저 DB에 보내야 아래 저장이 지운 행과 부딪히지 않는다
+        // 동시 가입이 위 확인을 함께 지나쳐도 여기서 바로 유일 제약에 걸려 409로 바뀐다 (ApiExceptionHandler)
+        Account a = accounts.saveAndFlush(Account.signUp(username, email, encoder.encode(s.password()), termsVersion));
         sendVerify(a);
         return a;
     }

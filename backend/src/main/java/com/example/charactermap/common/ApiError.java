@@ -32,6 +32,14 @@ public class ApiError extends RuntimeException {
         return new ApiError(HttpStatus.CONFLICT, code, message);
     }
 
+    public static ApiError usernameTaken() {
+        return conflict("USERNAME_TAKEN", "이미 쓰는 아이디예요.");
+    }
+
+    public static ApiError emailTaken() {
+        return conflict("EMAIL_TAKEN", "이미 가입한 이메일이에요. 비밀번호 찾기를 해 보세요.");
+    }
+
     public static ApiError tooMany() {
         return new ApiError(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY", "요청이 너무 많아요. 잠시 뒤에 다시 해 주세요.");
     }
