@@ -36,6 +36,8 @@ dependencies {
         exclude group: 'software.amazon.awssdk', module: 'apache-client'
     }
     implementation 'software.amazon.awssdk:url-connection-client'
+    // 메일: SMTP (Gmail 앱 비밀번호 등, mail/SmtpMailer). 도메인·SES 없이 보낼 때.
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
     runtimeOnly 'com.h2database:h2'
     // admin_removal 덧붙이기만 트리거 (H2용, domain/AppendOnlyTrigger)
     compileOnly 'com.h2database:h2'
