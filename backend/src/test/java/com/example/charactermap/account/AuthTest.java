@@ -80,6 +80,25 @@ class AuthTest extends ApiTest {
     }
 
     @Test
+    void signUpReplacesPendingAccount() throws Exception {
+        // 공격자가 남의 이메일로 먼저 가입해 둔다 (인증 안 됨)
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("squatter", "victim@example.com")).with(csrf()).with(ip("10.6.0.1")))
+                .andExpect(status().isCreated());
+        String oldToken = tokenFromMail("victim@example.com");
+        // 진짜 주인이 같은 이메일로 가입하면 409가 아니라 새 계정이 된다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("owner_1", "victim@example.com")).with(csrf()).with(ip("10.6.0.2")))
+                .andExpect(status().isCreated());
+        assertThat(accounts.findByUsername("squatter")).isEmpty();
+        assertThat(accounts.findByEmail("victim@example.com").orElseThrow().getUsername()).isEqualTo("owner_1");
+        // 앞 계정의 인증 링크는 더는 없다
+        mvc.perform(json(post("/api/auth/verify"), "{\"token\":\"" + oldToken + "\"}").with(csrf())).andExpect(status().isBadRequest());
+        // 인증 안 된 계정의 아이디도 다시 쓸 수 있다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("owner_1", "other@example.com")).with(csrf()).with(ip("10.6.0.3")))
+                .andExpect(status().isCreated());
+        assertThat(accounts.findByEmail("victim@example.com")).isEmpty();
+    }
+
+    @Test
     void expiredTokenIsRefused() throws Exception {
         Account a = member("expired");
         String raw = Tokens.newToken();
