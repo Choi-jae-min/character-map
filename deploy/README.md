@@ -6,7 +6,7 @@ develop에 머지되면 GitHub Actions가 백엔드 이미지를 만들어 EC2�
 ```
 GitHub Actions ──(백엔드·화면 이미지)──▶ ghcr.io ──▶ EC2
       └──(SSM Run Command: "deploy.sh dev")──▶ EC2  (22번 포트를 열 필요 없음)
-                                        ├─ caddy        :443  HTTPS, dev 입구 잠금(기본), /api·/ws → 백엔드 / 나머지 → 화면
+                                        ├─ caddy        :443  HTTPS, /api·/ws → 백엔드 / 나머지 → 화면
                                         ├─ web-dev      화면 (web-prod는 나중에)
                                         ├─ backend-dev  ← Parameter Store /charactermap/dev/
                                         ├─ backend-prod ← /charactermap/prod/ (나중에)
@@ -55,9 +55,6 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 | `/charactermap/shared/DEV_HOST` | String | `13-125-1-2.sslip.io` (IP의 점을 -로) 또는 내 도메인 |
 | `/charactermap/shared/BACKUP_BUCKET` | String | 3번 버킷 이름 |
 | `/charactermap/dev/DB_PASSWORD` | SecureString | dev DB 비밀번호 |
-| `/charactermap/dev/BASIC_AUTH_USER` | String | dev 입구 잠금 아이디 (잠금이 기본이라 꼭 있어야 해요) |
-| `/charactermap/dev/BASIC_AUTH_PASSWORD` | SecureString | dev 입구 잠금 비밀번호 |
-| `/charactermap/dev/DEV_ENTRANCE` | String | **없음(기본) = 잠금.** 정확히 `open`일 때만 입구를 풀어요. 마지막 단계에서 주인이 넣어요 (아래 "dev 입구 풀기") |
 | `/charactermap/prod/DB_PASSWORD` | SecureString | 운영 DB 비밀번호 (나중에) |
 | `/charactermap/shared/PROD_HOST` | String | 운영 주소 (나중에) |
 | `/charactermap/{env}/ADMIN_USERNAME` | String | 운영자 아이디 (영문 소문자·숫자·밑줄 4~20자) |
@@ -69,6 +66,8 @@ ssh -i 키.pem ubuntu@서버IP 'sudo bash setup-server.sh'
 | `/charactermap/{env}/MAIL_REGION` | String | SES 리전 (기본 `ap-northeast-2`) |
 
 `/charactermap/{env}/` 아래 값은 `deploy.sh`가 모두 읽어 백엔드 환경 변수로 넣어요. 새 값을 넣을 때 코드를 고칠 필요는 없어요.
+
+예전에 넣은 `/charactermap/dev/BASIC_AUTH_USER`·`BASIC_AUTH_PASSWORD`·`DEV_ENTRANCE`는 이제 쓰지 않아요 (아래 "사이트 입구"). 배포가 요구하지 않고, 남아 있어도 아무 효과가 없어요.
 
 메일(SES)을 켜려면 (공개 배포 전, **아직 안 함**):
 1. 도메인을 정하고 SES에서 도메인 인증(DKIM)
@@ -91,36 +90,22 @@ Settings → Environments 에 `dev`, `prod`를 만들고, `prod`에는 "Required
 GitHub 내 프로필 → Packages → `character-map-backend` → Package settings → Change visibility → **Public**.
 그다음 Actions에서 "백엔드 배포"를 다시 실행하면 돼요. (저장소가 공개라 이미지도 공개해도 괜찮아요. 비밀번호는 이미지에 없어요)
 
-## dev 입구 풀기 (basic_auth): 마지막 단계
+## 사이트 입구 (브라우저 비밀번호 없음, 2026-12-11 주인 결정)
 
-dev 입구(Caddy basic_auth)는 **기본으로 잠겨 있어요.** 이 PR을 develop에 합쳐도 잠금은 그대로예요.
-`deploy.sh dev`가 [`dev-entrance.sh`](dev-entrance.sh)를 불러 `env/caddy/dev-auth.caddy`를 만들고, Caddyfile이 그 파일을 읽어요.
-- Parameter Store `/charactermap/dev/DEV_ENTRANCE`가 **없거나 `open`이 아닌 값이면 잠금**이에요 (오타도 잠금).
-- 정확히 `open`일 때만 빈 조각을 써서 풀어요. 풀린 뒤에도 볼 수 있는지·고칠 수 있는지는 백엔드가 요청마다 정해요 ([POLICY.md](../docs/POLICY.md) 5장).
-- 잠금에는 `/charactermap/dev/BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`가 꼭 있어야 해요. 없으면 배포가 멈춰요 (잠금 없이 열리지 않게).
+사이트 입구에 Caddy `basic_auth`(브라우저 비밀번호 창)를 두지 않아요. 켜고 끄는 값도 없고, 주인이 넣을 것도 없어요.
+- 볼 수 있는지·고칠 수 있는지는 백엔드가 요청마다 정해요 ([POLICY.md](../docs/POLICY.md) 5장): 비공개 관계도는 멤버가 아니면 404, 고치기는 로그인·권한이 없으면 401/403.
+- 회원 로그인·가입(`/login`), 운영자 전용 로그인(`/admin/login`)은 그대로예요.
+- 예전 배포가 서버에 남긴 `env/caddy/dev-auth.caddy`는 어떤 Caddyfile도 읽지 않아서 효과가 없어요. 서버에 들어가 지울 필요도 없어요.
+- 이 변경이 develop에 머지되면 자동 dev 배포가 Caddy 설정을 다시 읽어 비밀번호 창이 사라져요.
 
-순서 (앞 단계가 끝나야 다음으로, 모두 잠금이 켜진 채로):
-1. 이 PR을 develop에 합침 → 배포가 V6(`admin_removal`)·V7(삭제 범위)·V8(작품 주인)·V9(관계도마다 작품) 표 이전을 적용. 입구는 **잠긴 채**.
-2. 준비한 도구 실행: 아래 "dev 데이터 지우기"(`preview` → `backup` → `run --yes-delete-dev-maps`), "dev 운영자 계정"(비밀번호 넣기).
-3. 데이터 정리 확인: `preview`가 관계도 0개, 예전에 "신고로 내림"된 관계도도 함께 지워졌는지(`hidden_at`이 있는 행이 남지 않음). 숨겨진 예전 내용을 SQL로 공개로 바꾸지 않아요.
-4. 운영자 확인: 잠금 비밀번호로 들어가 `/admin/login`에 운영자로 로그인 → 관계도는 읽기만, 고치기는 403인지 봐요.
-5. **풀기 (주인이 직접, 명시적으로):**
-   ```
-   aws ssm put-parameter --region ap-northeast-2 --name /charactermap/dev/DEV_ENTRANCE --type String --value open
-   ```
-   그다음 Actions에서 "배포"를 다시 돌리면(`workflow_dispatch`) `deploy.sh dev`가 `dev 입구: 열림 (DEV_ENTRANCE=open)`을 출력해요.
-6. 확인 (비밀번호 없이, 내 컴퓨터에서)
-   ```
-   curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/            # 200 (잠금일 때: 401)
-   curl -s https://DEV_HOST/api/auth/me                                  # {"user":null,...}
-   curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/api/maps/<비공개 관계도 id>   # 404
-   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://DEV_HOST/api/maps/1/ops     # 401 또는 403 (CSRF)
-   ```
-   - 응답 머리글에 `WWW-Authenticate: Basic`이 없어야 해요 (`curl -sI https://DEV_HOST/`).
-
-다시 잠그기: `aws ssm delete-parameter --region ap-northeast-2 --name /charactermap/dev/DEV_ENTRANCE` 후 "배포"를 다시 돌려요.
-`BASIC_AUTH_*` 값은 다시 잠글 때 쓰므로 지우지 않아요. 서버에 직접 들어가 Caddy 파일을 고치지 않아요.
-이 작업(풀기)은 이 PR에서 하지 않았어요.
+확인 (내 컴퓨터에서)
+```
+curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/            # 200
+curl -sI https://DEV_HOST/ | grep -i www-authenticate                 # 아무것도 안 나와야 해요
+curl -s https://DEV_HOST/api/auth/me                                  # {"user":null,...}
+curl -s -o /dev/null -w '%{http_code}\n' https://DEV_HOST/api/maps/<비공개 관계도 id>   # 404
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://DEV_HOST/api/maps/1/ops     # 401 또는 403 (CSRF)
+```
 
 ## dev 데이터 지우기 (관계도·작품 전부, 2026-12-10 주인 승인)
 
