@@ -91,9 +91,10 @@ public class AccountService {
         if (!Boolean.TRUE.equals(s.ageConfirmed())) throw new BadRequestException("만 14세 이상만 가입할 수 있어요.");
         if (!Boolean.TRUE.equals(s.termsAgreed())) throw new BadRequestException("이용약관과 개인정보처리방침에 동의해 주세요.");
         if (!termsVersion.equals(s.termsVersion())) throw new BadRequestException("약관이 바뀌었어요. 화면을 새로고침해 주세요.");
-        if (accounts.existsByUsername(username)) throw ApiError.conflict("USERNAME_TAKEN", "이미 쓰는 아이디예요.");
-        if (accounts.existsByEmail(email)) throw ApiError.conflict("EMAIL_TAKEN", "이미 가입한 이메일이에요. 비밀번호 찾기를 해 보세요.");
-        Account a = accounts.save(Account.signUp(username, email, encoder.encode(s.password()), termsVersion));
+        if (accounts.existsByUsername(username)) throw ApiError.usernameTaken();
+        if (accounts.existsByEmail(email)) throw ApiError.emailTaken();
+        // 동시 가입이 위 확인을 함께 지나쳐도 여기서 바로 유일 제약에 걸려 409로 바뀐다 (ApiExceptionHandler)
+        Account a = accounts.saveAndFlush(Account.signUp(username, email, encoder.encode(s.password()), termsVersion));
         sendVerify(a);
         return a;
     }
