@@ -155,10 +155,7 @@ public class AccountService {
         limiter.check(Rule.MAIL_TO, email);
         Account a = accounts.findByEmail(email).orElse(null);
         if (a == null) return;
-        if (!a.isVerified()) {
-            sendVerify(a);
-            return;
-        }
+        // 인증 안 된 계정에도 재설정 링크를 보낸다: 메일을 받은 사람이 비밀번호를 정해야 선점한 비밀번호가 남지 않는다
         String token = issue(a, Kind.RESET, RESET_TTL);
         outbox.send(a.getEmail(), "비밀번호 재설정",
                 "아이디: " + a.getUsername() + "\n\n아래 링크에서 30분 안에 새 비밀번호를 정해 주세요. 링크는 한 번만 쓸 수 있어요.\n"
@@ -166,13 +163,14 @@ public class AccountService {
                         + "\n\n요청하지 않았다면 이 메일을 무시해 주세요.");
     }
 
-    /** 새 비밀번호. 이 계정의 모든 세션이 끊긴다 (authVersion이 오름). */
+    /** 새 비밀번호. 이 계정의 모든 세션이 끊긴다 (authVersion이 오름). 메일 링크로 왔으니 이메일 인증도 끝난다. */
     public void reset(String token, String password) {
         AccountToken t = usable(token, Kind.RESET);
         Account a = t.getAccount();
         checkPassword(password, a.getUsername());
         t.use();
         a.changePassword(encoder.encode(password));
+        a.verifyEmail();
         events.publishEvent(new AccountEnded(a.getId()));
     }
 

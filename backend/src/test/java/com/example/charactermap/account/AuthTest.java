@@ -140,6 +140,26 @@ class AuthTest extends ApiTest {
     }
 
     @Test
+    void forgotOnPendingAccountSetsPasswordAndVerifies() throws Exception {
+        // 공격자가 남의 이메일과 자기 비밀번호로 가입해 둔다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("pending_1", "pending@example.com")).with(csrf()).with(ip("10.7.0.1")))
+                .andExpect(status().isCreated());
+        String verifyToken = tokenFromMail("pending@example.com");
+        // 주인이 비밀번호 찾기를 하면 인증 메일이 아니라 재설정 링크가 온다
+        mvc.perform(json(post("/api/auth/forgot"), "{\"email\":\"pending@example.com\"}").with(csrf())).andExpect(status().isAccepted());
+        assertThat(mailer.recent().get(0).text()).contains("/reset?token=");
+        String token = tokenFromMail("pending@example.com");
+        assertThat(token).isNotEqualTo(verifyToken);
+        mvc.perform(json(post("/api/auth/reset"), "{\"token\":\"" + token + "\",\"password\":\"owner-password-1\"}").with(csrf()))
+                .andExpect(status().isNoContent());
+        // 이메일 인증도 끝나고, 공격자 비밀번호는 안 된다
+        assertThat(accounts.findByUsername("pending_1").orElseThrow().isVerified()).isTrue();
+        mvc.perform(json(post("/api/auth/login"), "{\"username\":\"pending_1\",\"password\":\"password-123\"}").with(csrf()))
+                .andExpect(status().isUnauthorized());
+        login("pending_1", "owner-password-1");
+    }
+
+    @Test
     void forgotDoesNotRevealAccounts() throws Exception {
         int before = mailer.recent().size();
         mvc.perform(json(post("/api/auth/forgot"), "{\"email\":\"nobody@example.com\"}").with(csrf())).andExpect(status().isAccepted());
