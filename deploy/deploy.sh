@@ -2,8 +2,8 @@
 # 서버(EC2)에서 실행: ./deploy.sh dev  또는  ./deploy.sh prod
 # 1) Parameter Store에서 비밀번호를 읽어 env/*.env 로 만든다
 # 2) Postgres를 켜고, 환경별 DB 사용자·데이터베이스가 없으면 만든다
-# 3) Caddy 설정(dev 입구 잠금, 운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
-#    dev 입구는 기본 잠금. Parameter Store /charactermap/dev/DEV_ENTRANCE=open 일 때만 푼다 (dev-entrance.sh).
+# 3) Caddy 설정(운영 주소)을 만들고 새 백엔드 이미지로 바꿔 켠다
+#    사이트 입구에 브라우저 비밀번호(basic_auth)는 두지 않는다. 권한은 백엔드가 요청마다 정한다.
 set -euo pipefail
 # cron·SSM에서 실행돼도 snap으로 깐 aws를 찾게
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
@@ -54,16 +54,12 @@ SELECT format('ALTER ROLE %I PASSWORD %L', :'role', :'pw') \gexec
 SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'role') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \gexec
 SQL
 
-# Caddy 설정 조각 만들기
-if [[ "$ENV" == dev ]]; then
-  ./dev-entrance.sh env/caddy/dev-auth.caddy
-else
+# Caddy 설정 조각 만들기 (운영 주소만. dev 주소는 Caddyfile에 바로 적혀 있다)
+if [[ "$ENV" == prod ]]; then
   : "${PROD_HOST:?/charactermap/shared/PROD_HOST 가 없어요}"
   printf '%s {\n\thandle /api/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle /ws/* {\n\t\treverse_proxy backend-prod:8080\n\t}\n\thandle {\n\t\treverse_proxy web-prod:80\n\t}\n}\n' "$PROD_HOST" > env/caddy/prod-site.caddy
 fi
-# dev를 아직 한 번도 배포하지 않았으면 dev 주소는 열지 않고 "준비 중"으로 막는다.
-[[ -f env/caddy/dev-auth.caddy ]] || printf 'respond "dev 준비 중" 503\n' > env/caddy/dev-auth.caddy
-chmod 644 env/caddy/*.caddy; chmod 755 env/caddy
+find env/caddy -maxdepth 1 -name '*.caddy' -exec chmod 644 {} +; chmod 755 env/caddy
 
 # 새 백엔드가 켜질 때 Flyway가 표를 바꾸므로, 바꾸기 전 DB를 서버 디스크에 한 벌 남긴다 (최근 5개만).
 # 되살리기: docker compose exec -T postgres pg_restore -U postgres -d charactermap_$ENV --clean < backups/파일
