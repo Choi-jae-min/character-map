@@ -8,6 +8,7 @@
   background: var(--bg);
 }
 .home a { color: inherit; text-decoration: none; }
+.home a.primary { color: var(--bg); }
 .home main { overflow: visible; }
 .home-link { color: inherit; text-decoration: none; }
 .push { margin-left: auto; }
