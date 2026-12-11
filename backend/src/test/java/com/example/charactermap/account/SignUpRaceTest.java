@@ -6,6 +6,8 @@ import com.example.charactermap.support.ApiTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.util.Optional;
+
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,8 +28,8 @@ class SignUpRaceTest extends ApiTest {
     void duplicateAtSaveIsConflict() throws Exception {
         Account taken = member("race");
         // 다른 요청이 확인과 저장 사이에 먼저 가입한 상황: 확인은 '없음'으로 지나간다
-        doReturn(false).when(repo).existsByUsername(anyString());
-        doReturn(false).when(repo).existsByEmail(anyString());
+        doReturn(Optional.empty()).when(repo).findByUsername(anyString());
+        doReturn(Optional.empty()).when(repo).findByEmail(anyString());
 
         mvc.perform(json(post("/api/auth/signup"), body(taken.getUsername(), "race_new@example.com")).with(csrf()).with(ip("10.3.0.1")))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("USERNAME_TAKEN"))

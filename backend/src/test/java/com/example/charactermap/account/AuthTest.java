@@ -80,6 +80,25 @@ class AuthTest extends ApiTest {
     }
 
     @Test
+    void signUpReplacesPendingAccount() throws Exception {
+        // 공격자가 남의 이메일로 먼저 가입해 둔다 (인증 안 됨)
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("squatter", "victim@example.com")).with(csrf()).with(ip("10.6.0.1")))
+                .andExpect(status().isCreated());
+        String oldToken = tokenFromMail("victim@example.com");
+        // 진짜 주인이 같은 이메일로 가입하면 409가 아니라 새 계정이 된다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("owner_1", "victim@example.com")).with(csrf()).with(ip("10.6.0.2")))
+                .andExpect(status().isCreated());
+        assertThat(accounts.findByUsername("squatter")).isEmpty();
+        assertThat(accounts.findByEmail("victim@example.com").orElseThrow().getUsername()).isEqualTo("owner_1");
+        // 앞 계정의 인증 링크는 더는 없다
+        mvc.perform(json(post("/api/auth/verify"), "{\"token\":\"" + oldToken + "\"}").with(csrf())).andExpect(status().isBadRequest());
+        // 인증 안 된 계정의 아이디도 다시 쓸 수 있다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("owner_1", "other@example.com")).with(csrf()).with(ip("10.6.0.3")))
+                .andExpect(status().isCreated());
+        assertThat(accounts.findByEmail("victim@example.com")).isEmpty();
+    }
+
+    @Test
     void expiredTokenIsRefused() throws Exception {
         Account a = member("expired");
         String raw = Tokens.newToken();
@@ -118,6 +137,26 @@ class AuthTest extends ApiTest {
         mvc.perform(json(post("/api/auth/login"), "{\"username\":\"" + a.getUsername() + "\",\"password\":\"password-123\"}").with(csrf()))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("BAD_LOGIN"));
         login(a.getUsername(), "new-password-1");
+    }
+
+    @Test
+    void forgotOnPendingAccountSetsPasswordAndVerifies() throws Exception {
+        // 공격자가 남의 이메일과 자기 비밀번호로 가입해 둔다
+        mvc.perform(json(post("/api/auth/signup"), signUpBody("pending_1", "pending@example.com")).with(csrf()).with(ip("10.7.0.1")))
+                .andExpect(status().isCreated());
+        String verifyToken = tokenFromMail("pending@example.com");
+        // 주인이 비밀번호 찾기를 하면 인증 메일이 아니라 재설정 링크가 온다
+        mvc.perform(json(post("/api/auth/forgot"), "{\"email\":\"pending@example.com\"}").with(csrf())).andExpect(status().isAccepted());
+        assertThat(mailer.recent().get(0).text()).contains("/reset?token=");
+        String token = tokenFromMail("pending@example.com");
+        assertThat(token).isNotEqualTo(verifyToken);
+        mvc.perform(json(post("/api/auth/reset"), "{\"token\":\"" + token + "\",\"password\":\"owner-password-1\"}").with(csrf()))
+                .andExpect(status().isNoContent());
+        // 이메일 인증도 끝나고, 공격자 비밀번호는 안 된다
+        assertThat(accounts.findByUsername("pending_1").orElseThrow().isVerified()).isTrue();
+        mvc.perform(json(post("/api/auth/login"), "{\"username\":\"pending_1\",\"password\":\"password-123\"}").with(csrf()))
+                .andExpect(status().isUnauthorized());
+        login("pending_1", "owner-password-1");
     }
 
     @Test

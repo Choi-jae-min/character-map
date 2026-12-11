@@ -91,8 +91,14 @@ public class AccountService {
         if (!Boolean.TRUE.equals(s.ageConfirmed())) throw new BadRequestException("만 14세 이상만 가입할 수 있어요.");
         if (!Boolean.TRUE.equals(s.termsAgreed())) throw new BadRequestException("이용약관과 개인정보처리방침에 동의해 주세요.");
         if (!termsVersion.equals(s.termsVersion())) throw new BadRequestException("약관이 바뀌었어요. 화면을 새로고침해 주세요.");
-        if (accounts.existsByUsername(username)) throw ApiError.usernameTaken();
-        if (accounts.existsByEmail(email)) throw ApiError.emailTaken();
+        // 인증 안 된 계정은 자리를 막지 않는다: 남의 이메일로 미리 가입해 두는 것을 막으려고 지우고 새로 만든다
+        Account byName = accounts.findByUsername(username).orElse(null);
+        Account byEmail = accounts.findByEmail(email).orElse(null);
+        if (byName != null && byName.isVerified()) throw ApiError.usernameTaken();
+        if (byEmail != null && byEmail.isVerified()) throw ApiError.emailTaken();
+        if (byName != null) dropPending(byName);
+        if (byEmail != null && byEmail != byName) dropPending(byEmail);
+        accounts.flush(); // 지운 것을 먼저 DB에 보내야 아래 저장이 지운 행과 부딪히지 않는다
         // 동시 가입이 위 확인을 함께 지나쳐도 여기서 바로 유일 제약에 걸려 409로 바뀐다 (ApiExceptionHandler)
         Account a = accounts.saveAndFlush(Account.signUp(username, email, encoder.encode(s.password()), termsVersion));
         sendVerify(a);
@@ -150,10 +156,7 @@ public class AccountService {
         limiter.check(Rule.MAIL_TO, email);
         Account a = accounts.findByEmail(email).orElse(null);
         if (a == null) return;
-        if (!a.isVerified()) {
-            sendVerify(a);
-            return;
-        }
+        // 인증 안 된 계정에도 재설정 링크를 보낸다: 메일을 받은 사람이 비밀번호를 정해야 선점한 비밀번호가 남지 않는다
         String token = issue(a, Kind.RESET, RESET_TTL);
         outbox.send(a.getEmail(), "비밀번호 재설정",
                 "아이디: " + a.getUsername() + "\n\n아래 링크에서 30분 안에 새 비밀번호를 정해 주세요. 링크는 한 번만 쓸 수 있어요.\n"
@@ -161,13 +164,14 @@ public class AccountService {
                         + "\n\n요청하지 않았다면 이 메일을 무시해 주세요.");
     }
 
-    /** 새 비밀번호. 이 계정의 모든 세션이 끊긴다 (authVersion이 오름). */
+    /** 새 비밀번호. 이 계정의 모든 세션이 끊긴다 (authVersion이 오름). 메일 링크로 왔으니 이메일 인증도 끝난다. */
     public void reset(String token, String password) {
         AccountToken t = usable(token, Kind.RESET);
         Account a = t.getAccount();
         checkPassword(password, a.getUsername());
         t.use();
         a.changePassword(encoder.encode(password));
+        a.verifyEmail();
         events.publishEvent(new AccountEnded(a.getId()));
     }
 
@@ -211,6 +215,13 @@ public class AccountService {
     }
 
     // ---- 도우미 ----
+
+    /** 인증 안 된 계정과 그 토큰을 지운다. 인증 전에는 로그인할 수 없어서 다른 데이터가 없다. */
+    private void dropPending(Account a) {
+        tokens.deleteByAccount(a);
+        accounts.delete(a);
+        log.info("가입: 인증 안 된 계정 {} 바꿈", a.getId());
+    }
 
     private void sendVerify(Account a) {
         String token = issue(a, Kind.VERIFY, VERIFY_TTL);
