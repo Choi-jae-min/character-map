@@ -419,7 +419,7 @@ PR [#22](https://github.com/Choi-jae-min/character-map/pull/22) (`signup/6-harde
 ### 남은 위험 (후속 2 뒤)
 
 1. 스택이 승인 절차 없이 이미 develop에 머지·dev 배포됐어요. 머지 전 백업·Parameter Store 확인을 했는지 이 작업에서는 알 수 없어요.
-2. 운영 사이트 Caddy 설정(`deploy.sh`가 만드는 `prod-site.caddy`)에는 본문 상한이 아직 없어요. 앱이 같은 값으로 막지만, 운영을 열 때 `import body_limits`를 넣어야 해요.
+2. ~~운영 사이트 Caddy 설정에 본문 상한이 없음~~ → 2026-12-09 `prod-site.sh`가 `import body_limits`를 넣도록 고쳤어요 ([body-limit.md](body-limit.md) "운영 설정"). 실제 운영 서버에는 다음 `deploy.sh prod` 때 들어가요.
 3. 호스트 메모리·CPU는 여전히 조건부예요. 실측은 배포 뒤 체크리스트로.
 4. 이미 내려받은 공개 사진·PNG는 회수할 수 없어요 (정책으로 받아들인 한계).
 5. 스포일러 확인 창, 화면 드래그, PNG 저장 창은 여전히 자동 시험이 없어요.

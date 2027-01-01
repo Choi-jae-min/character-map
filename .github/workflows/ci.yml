@@ -37,3 +37,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  caddy:
+    name: 운영 Caddy 설정 확인
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash deploy/test/caddy-check.sh
