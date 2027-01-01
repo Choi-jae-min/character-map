@@ -5,18 +5,20 @@ import { useTheme } from '../theme'
 import type { HomeData, WorkSummary } from '../types'
 import { BrowseWorks } from './BrowseWorks'
 import { FreshSnapshots, type FreshSnapshot } from './FreshSnapshots'
-import { HeroCast } from './HeroCast'
+import { HeroBanner } from './HeroBanner'
+import { HomeSide } from './HomeSide'
 import { MyMaps } from './MyMaps'
 import { PopularMaps, type PopularMap } from './PopularMaps'
-import { Ribbon } from './Ribbon'
-import { SiteHeader } from './SiteHeader'
-import { TypedLine } from './TypedLine'
+import { RankedWorks, rankWorks } from './RankedWorks'
 import { WorkSearch } from './WorkSearch'
 import { Link } from '../router'
 import { Invites } from './Invites'
 import { JoinedMaps } from './JoinedMaps'
-import { useSession } from '../account/session'
+import { loginPath, useSession } from '../account/session'
+import { AccountButton } from '../account/AccountButton'
+import { MoonIcon, SunIcon } from '../components/icons'
 import './home.css'
+import './stage.css'
 
 // 공유·복사·공개 범위가 생기면 서버에서 받는다 (개발 순서 2단계). 그 전에는 비어 있어서 섹션이 그려지지 않는다.
 const POPULAR: PopularMap[] = []
@@ -44,47 +46,47 @@ export function Home() {
     searchRef.current?.focus({ preventScroll: true })
   }
 
+  const ranked = rankWorks(works)
+  const themeLabel = mode === 'dark' ? '밝은 모드로 바꾸기' : '어두운 모드로 바꾸기'
+
   return (
-    <div className="home">
-      <SiteHeader mode={mode} onToggleTheme={toggleTheme} />
-      <section aria-labelledby="hero-title" className="hero grid-bg">
-        <div className="hero-inner">
-          <div className="hero-text">
-            <h2 id="hero-title">
-              어떤 작품의
-              <br />
-              관계도를 그릴까요?
-            </h2>
-            <TypedLine />
-            <p className="hero-sub">한 줄씩 적으면 관계도가 그려져요. 먼저 작품을 찾아 주세요.</p>
-            <WorkSearch works={works ?? []} inputRef={searchRef} />
-            {error && (
-              <p className="warn" role="alert">
-                서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.
-              </p>
-            )}
+    <div className="home stage">
+      <HomeSide recent={home?.maps ?? []} joined={!!home?.joined.length} ranked={ranked.length > 0} />
+      <main>
+        <div className="stage-top">
+          <WorkSearch works={works ?? []} inputRef={searchRef} />
+          <div className="head-actions">
+            <button type="button" className="square" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
+              {mode === 'dark' ? <SunIcon /> : <MoonIcon />}
+            </button>
+            <AccountButton />
           </div>
-          <HeroCast />
         </div>
-      </section>
-      <Ribbon />
-      <main className="home-main">
+        {error && (
+          <p className="warn" role="alert">
+            서버에 연결하지 못했어요. backend가 켜져 있는지 확인해 주세요.
+          </p>
+        )}
+        <HeroBanner onStart={startNew} />
         {user && home && <Invites items={home.invites} onChange={loadHome} />}
         {ready && !user ? (
           <section id="mine" className="home-sec login-prompt">
-            <h2>로그인하고 내 관계도 만들기</h2>
-            <p className="mute">오른쪽 위 로그인에서 시작해요. 작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
+            <div>
+              <h2>로그인하고 내 관계도 만들기</h2>
+              <p className="mute">작품 찾기와 작품 페이지는 로그인하지 않아도 볼 수 있어요.</p>
+            </div>
+            <Link to={loginPath('/')} className="primary">
+              로그인
+            </Link>
           </section>
         ) : (
           <MyMaps data={home} mode={mode} onNew={user?.admin ? undefined : startNew} />
         )}
         {user && home && <JoinedMaps items={home.joined} />}
+        <RankedWorks items={ranked} />
         {FEATURES.popularMaps && <PopularMaps items={POPULAR} mode={mode} />}
-      </main>
-      {FEATURES.freshSnapshots && <FreshSnapshots items={FRESH} />}
-      <div className="home-main">
-        <BrowseWorks works={works} error={error} mode={mode} />
-      </div>
+        {FEATURES.freshSnapshots && <FreshSnapshots items={FRESH} />}
+        <BrowseWorks works={works} error={error} />
       <footer className="site-foot">
         <div>
           <b>등장인물 관계도</b>
@@ -96,6 +98,7 @@ export function Home() {
           </a>
         </div>
       </footer>
+      </main>
     </div>
   )
 }
