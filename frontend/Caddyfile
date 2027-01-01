@@ -12,7 +12,9 @@
 	header /assets/* Cache-Control "public, max-age=31536000, immutable"
 	# 홈 인물 그림도 파일 이름에 -v1 같은 버전이 붙어 있다. 그림을 바꾸면 버전을 올린다.
 	header /hero/characters/* Cache-Control "public, max-age=31536000, immutable"
-	@notImmutable not path /assets/* /hero/characters/*
+	# 작품 기본 표지 실루엣도 같은 방식이다.
+	header /covers/* Cache-Control "public, max-age=31536000, immutable"
+	@notImmutable not path /assets/* /hero/characters/* /covers/*
 	header @notImmutable Cache-Control "no-cache"
 
 	try_files {path} /index.html

@@ -7,7 +7,7 @@ import { whenText } from './MyMaps'
 export function JoinedMaps({ items }: { items: MyMap[] }) {
   if (items.length === 0) return null
   return (
-    <section aria-labelledby="joined-title" className="home-sec">
+    <section id="joined" aria-labelledby="joined-title" className="home-sec">
       <div className="sec-title">
         <h2 id="joined-title">참여 중</h2>
         <p>다른 사람이 만들고 나를 초대한 관계도예요</p>
