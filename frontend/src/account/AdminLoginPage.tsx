@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { navigate } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 import { setUser, type User } from './session'
 
 /**
@@ -35,9 +35,9 @@ export function AdminLoginPage() {
         <Field label="운영자 아이디" value={username} onChange={setUsername} autoComplete="username" autoFocus />
         <Field label="비밀번호" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
         {error && (
-          <p className="field-error" role="alert">
+          <FieldError>
             {error}
-          </p>
+          </FieldError>
         )}
         <button type="submit" className="primary" disabled={busy || !username.trim() || !password}>
           {busy ? '로그인 중…' : '운영자로 로그인'}

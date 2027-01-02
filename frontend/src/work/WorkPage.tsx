@@ -96,7 +96,7 @@ export function WorkPage({ workId }: { workId: number }) {
                   <button type="submit" className="primary" disabled={busy || !editing.title.trim()}>
                     저장
                   </button>
-                  <button type="button" onClick={() => setEditing(null)} disabled={busy}>
+                  <button type="button" className="ghost" onClick={() => setEditing(null)} disabled={busy}>
                     취소
                   </button>
                 </form>
@@ -107,6 +107,7 @@ export function WorkPage({ workId }: { workId: number }) {
                   {page.canEdit && (
                     <button
                       type="button"
+                      className="ghost"
                       onClick={() => setEditing({ title: page.work.title, genre: page.work.genre ?? '' })}
                     >
                       작품 정보 고치기

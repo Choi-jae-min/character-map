@@ -62,11 +62,11 @@ export function AdminPanel({ mapId, card }: { mapId: number; card: Card | null }
         <textarea value={reason} maxLength={500} rows={3} onChange={(e) => setReason(e.target.value)} />
       </label>
       {card && card.photoVersion != null && category !== 'name' && (
-        <button type="button" onClick={() => removePhoto(card)} disabled={!ready}>
+        <button type="button" className="ghost" onClick={() => removePhoto(card)} disabled={!ready}>
           이 시점의 "{card.name}" 사진 지우기
         </button>
       )}
-      <button type="button" className="danger" onClick={removeMap} disabled={!ready}>
+      <button type="button" className="ghost danger" onClick={removeMap} disabled={!ready}>
         관계도 지우기
       </button>
       {msg && <p role="status">{msg}</p>}

@@ -1,3 +1,4 @@
+import { WarnIcon } from '../components/icons'
 import { Link } from '../router'
 import type { SnapshotInfo } from '../types'
 import { Modal } from './Modal'
@@ -37,11 +38,12 @@ export function SpoilerGate(p: { mapId: number; title: string; snap: SnapshotInf
       </p>
       {p.snap.episode != null ? (
         <p className="gate-text">
-          <b>{p.snap.episode}화까지</b> 내용이 있어요. 아직 거기까지 읽지 않았다면 스포일러가 될 수 있어요.
+          <b>{p.snap.episode}화까지 내용이 있어요</b>
+          아직 거기까지 읽지 않았다면 스포일러가 될 수 있어요.
         </p>
       ) : (
         <p className="gate-text" role="alert">
-          ⚠ 몇 화까지의 내용인지 적혀 있지 않아요. 스포일러가 있을 수 있어요.
+          <WarnIcon /> 몇 화까지의 내용인지 적혀 있지 않아요. 스포일러가 있을 수 있어요.
         </p>
       )}
       <div className="edit-actions">

@@ -8,7 +8,7 @@ import type { Point, Relation } from '../types'
 import { PersonNode, type PersonNodeType } from './PersonNode'
 import { LineEdge, type LineEdgeType } from './LineEdge'
 import type { PersonView } from './PersonCard'
-import { FitIcon } from './icons'
+import { FitIcon, MinusIcon, PlusIcon } from './icons'
 
 const nodeTypes = { person: PersonNode }
 const edgeTypes = { line: LineEdge }
@@ -122,10 +122,10 @@ export function RelationMap(props: Props) {
     >
       <div className="zoom" role="group" aria-label="확대·축소">
         <button type="button" aria-label="확대" onClick={() => zoomIn({ duration: 200 })}>
-          +
+          <PlusIcon />
         </button>
         <button type="button" aria-label="축소" onClick={() => zoomOut({ duration: 200 })}>
-          −
+          <MinusIcon />
         </button>
         <button type="button" aria-label="전체 보기" onClick={() => fitView({ padding: 0.15, duration: 300 })}>
           <FitIcon />

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, call } from '../api'
 import { Link, navigate } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 import { safeNext, setUser, type User } from './session'
 
 /** 로그인 (/login?next=). 이메일 인증 전이면 인증 메일 다시 보내기를 안내한다. */
@@ -35,9 +35,9 @@ export function LoginPage() {
         <Field label="아이디" value={username} onChange={setUsername} autoComplete="username" autoFocus />
         <Field label="비밀번호" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
         {error && (
-          <p className="field-error" role="alert">
+          <FieldError>
             {error}
-          </p>
+          </FieldError>
         )}
         {unverified && (
           <p className="auth-note">

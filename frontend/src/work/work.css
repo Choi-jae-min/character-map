@@ -1,9 +1,11 @@
 /* 작품 페이지 (정책 6장) */
 .work-page { padding-top: 40px; }
-.work-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
-.work-head > div { display: flex; align-items: center; gap: 12px; }
+.work-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.work-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .work-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .work-edit label { display: flex; flex-direction: column; gap: 4px; }
-.work-head h2 { margin: 0; font: 700 36px/1.2 var(--font-title); letter-spacing: -0.02em; }
-.snap-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.unknown-title { margin: 28px 0 8px; font-size: 16px; color: var(--mute); }
+.work-edit input { height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--card); }
+.work-head h2 { margin: 0; font-family: var(--font-title); font-size: 40px; line-height: 48px; letter-spacing: -0.02em; }
+.work-page .home-sec { padding-top: 48px; gap: 16px; }
+.snap-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.unknown-title { margin: 24px 0 0; color: var(--mute); }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { Link, navigate } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 import { loginPath, refresh, useSession } from './session'
 
 interface Info {
@@ -40,7 +40,7 @@ export function AccountPage() {
     }
   }
 
-  if (!info) return <AuthCard title="내 계정">{error ? <p className="field-error">{error}</p> : <p role="status">불러오는 중…</p>}</AuthCard>
+  if (!info) return <AuthCard title="내 계정">{error ? <FieldError>{error}</FieldError> : <p role="status">불러오는 중…</p>}</AuthCard>
   return (
     <AuthCard title="내 계정" wide>
       <dl className="auth-note">

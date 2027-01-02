@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { Affiliation } from '../types'
-import { FlagIcon } from './icons'
+import { FlagIcon, PlusIcon } from './icons'
 
 interface Props {
   affiliations: Affiliation[]
@@ -62,7 +62,7 @@ export function AffiliationSection(p: Props) {
         <div className="aff-list">
           {p.affiliations.map((a) => (
             <button key={a.id} type="button" aria-pressed={p.active === a.id} className={p.active === a.id ? 'on' : ''} onClick={() => p.onPick(a.id)}>
-              <FlagIcon size={13} />
+              <FlagIcon size={16} />
               {a.name} <span className="count">{p.counts.get(a.id) ?? 0}</span>
             </button>
           ))}
@@ -75,7 +75,8 @@ export function AffiliationSection(p: Props) {
             </form>
           ) : (
             <button type="button" className="dashed" onClick={() => setAdding(true)}>
-              + 소속 추가
+              <PlusIcon size={16} />
+              소속 추가
             </button>
           )}
         </div>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { Link } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 import { refresh } from './session'
 
 /** 새 비밀번호 (/reset?token=). 바꾸면 이 계정의 모든 기기에서 로그아웃된다. */
@@ -39,9 +39,9 @@ export function ResetPage() {
         </form>
       )}
       {!done && !token && (
-        <p className="field-error" role="alert">
+        <FieldError>
           링크가 올바르지 않아요. <Link to="/forgot">다시 요청</Link>해 주세요.
-        </p>
+        </FieldError>
       )}
     </AuthCard>
   )

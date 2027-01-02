@@ -42,7 +42,7 @@ export function PersonCard({ p, activeAff, onAff }: Props) {
         ) : p.letter ? (
           <b className="letter">{p.name.slice(0, 1)}</b>
         ) : (
-          <PhotoIcon size={p.main ? 24 : 20} />
+          <PhotoIcon />
         )}
       </span>
       <span className="who">
@@ -58,12 +58,12 @@ export function PersonCard({ p, activeAff, onAff }: Props) {
                   aria-label={`소속 ${first.name} 강조`}
                   onClick={pickAff}
                 >
-                  <FlagIcon />
+                  <FlagIcon size={16} />
                   {first.name}
                 </button>
               ) : (
                 <span className="aff-chip">
-                  <FlagIcon />
+                  <FlagIcon size={16} />
                   {first.name}
                 </span>
               ))}

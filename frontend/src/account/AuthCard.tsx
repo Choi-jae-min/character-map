@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ApiError } from '../api'
 import { SiteHeader } from '../home/SiteHeader'
+import { WarnIcon } from '../components/icons'
 import { useTheme } from '../theme'
 import '../home/home.css'
 import './account.css'
@@ -20,6 +21,14 @@ export function AuthCard({ title, children, wide }: { title: string; children: R
     </div>
   )
 }
+
+/** 오류 글. 색만으로 알리지 않게 앞에 경고 아이콘을 둔다. */
+export const FieldError = ({ id, children }: { id?: string; children: ReactNode }) => (
+  <div id={id} className="field-error" role="alert">
+    <WarnIcon />
+    <span>{children}</span>
+  </div>
+)
 
 /** 이름표가 위에 보이는 입력칸. 오류는 칸 아래 글자로 (색만으로 알리지 않음). */
 export function Field(p: {
@@ -52,9 +61,7 @@ export function Field(p: {
         </span>
       )}
       {p.error && (
-        <span id={`${id}-err`} className="field-error" role="alert">
-          {p.error}
-        </span>
+        <FieldError id={`${id}-err`}>{p.error}</FieldError>
       )}
     </div>
   )

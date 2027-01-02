@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { Affiliation, Card } from '../types'
-import { CloseIcon, FlagIcon, PhotoIcon } from './icons'
+import { ArrowUpIcon, CloseIcon, FlagIcon, PhotoIcon } from './icons'
 
 interface Props {
   card: Card
@@ -90,16 +90,16 @@ export function PersonPanel(p: Props) {
         {mine.map((a, i) => (
           <span key={a.id} className={`aff-tag${p.activeAff === a.id ? ' on' : ''}`}>
             <button type="button" aria-pressed={p.activeAff === a.id} onClick={() => p.onAff(a.id)} title="이 소속만 강조">
-              <FlagIcon />
+              <FlagIcon size={16} />
               {a.name}
             </button>
             {i > 0 && (
               <button type="button" className="mini" aria-label={`${a.name}을 맨 앞으로`} title="맨 앞으로 (카드에 보이게)" onClick={() => move(a.id)}>
-                ↑
+                <ArrowUpIcon size={16} />
               </button>
             )}
             <button type="button" className="mini" aria-label={`${a.name} 소속 빼기`} title="빼기" onClick={() => remove(a.id)}>
-              <CloseIcon size={11} />
+              <CloseIcon size={16} />
             </button>
           </span>
         ))}
