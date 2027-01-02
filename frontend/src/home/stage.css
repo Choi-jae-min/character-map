@@ -68,6 +68,20 @@
 .hero-peek::after { content: ''; position: absolute; inset: 0; background: rgb(10 10 12 / 0.4); }
 .hero-peek img { position: absolute; bottom: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
 .hero-peek img.full { top: 8%; bottom: auto; height: 130%; }
+/* 넘길 때: 세 칸(가운데, 양옆)이 모두 누른 방향으로 함께 밀린다. 보이는 장만 on */
+.hero-slide { position: absolute; inset: 0; visibility: hidden; }
+.hero-slide.on { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-slide { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.22, 0.8, 0.3, 1); }
+  .hero-slide.enter-next { animation-name: hero-enter-next; }
+  .hero-slide.enter-prev { animation-name: hero-enter-prev; }
+  .hero-slide.leave-next { animation-name: hero-leave-next; }
+  .hero-slide.leave-prev { animation-name: hero-leave-prev; }
+}
+@keyframes hero-enter-next { from { transform: translateX(100%); } }
+@keyframes hero-enter-prev { from { transform: translateX(-100%); } }
+@keyframes hero-leave-next { from { visibility: visible; } to { visibility: visible; transform: translateX(-100%); } }
+@keyframes hero-leave-prev { from { visibility: visible; } to { visibility: visible; transform: translateX(100%); } }
 .hero-text { position: absolute; left: 40px; bottom: 40px; z-index: 2; }
 .hero-text h2 { margin: 0; font-size: 40px; line-height: 48px; letter-spacing: -0.035em; white-space: nowrap; }
 .hero-text p { margin: 12px 0 24px; font-size: 16px; line-height: 24px; }
