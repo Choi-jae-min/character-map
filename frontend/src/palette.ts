@@ -18,7 +18,7 @@ const BY_ID: Record<string, (typeof SWATCHES)[number]> = Object.fromEntries(SWAT
 export const PLAIN = { light: '#6b6e78', dark: '#8a8d98' }
 /** 끝난 관계 (연회색) */
 export const ENDED = { light: '#b9bbc3', dark: '#4a4d57' }
-export const BG = { light: '#fbfbfc', dark: '#0f1014' }
+export const BG = { light: '#ffffff', dark: '#111113' }
 
 export function colorOf(slot: string | null, mode: Mode): string {
   if (!slot) return PLAIN[mode]

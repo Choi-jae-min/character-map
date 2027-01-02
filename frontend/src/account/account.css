@@ -1,5 +1,5 @@
 /* 계정 화면 (docs/DESIGN.md 16장): 모눈 바탕 가운데 카드 하나 */
-.auth-bg { min-height: calc(100vh - 68px); display: flex; justify-content: center; align-items: flex-start; padding: 64px 16px; }
+.auth-bg { min-height: calc(100vh - 68px); display: flex; justify-content: center; align-items: flex-start; padding: 64px 24px; }
 .auth-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); }
 .auth-card.wide { max-width: 560px; }
 .auth-card h2 { margin: 0; font-family: var(--font-title); font-size: 32px; line-height: 40px; letter-spacing: -0.02em; }

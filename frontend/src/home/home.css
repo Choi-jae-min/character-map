@@ -1,14 +1,10 @@
-/* 홈 화면 (docs/DESIGN.md 14장). 색·카드·뱃지·버튼은 styles.css 값을 그대로 쓰고,
-   새 값은 포인트 노랑 하나뿐이다. 노랑은 바탕 전용(위 글자는 #16161a)이고,
-   글자색·인물 카드·관계선에는 쓰지 않는다 (1장 예외). */
+/* 홈과 머리줄을 같이 쓰는 화면 (docs/DESIGN.md 14장). 색·카드·뱃지·버튼은 styles.css 값을 그대로 쓴다. */
 .home {
-  --accent: #ffc800;
-  --on-accent: #16161a;
   min-height: 100%;
   background: var(--bg);
 }
 .home a { color: inherit; text-decoration: none; }
-.home a.primary { color: var(--bg); }
+.home a.primary, .home a.account-login { color: var(--on-red); }
 .home main { overflow: visible; }
 .home-link { color: inherit; text-decoration: none; }
 .push { margin-left: auto; }
@@ -20,7 +16,7 @@
 .site-nav a { height: 40px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: var(--r-btn); color: var(--mute); font-size: 14px; line-height: 20px; }
 .site-nav a[aria-current='page'] { background: var(--panel); color: var(--ink); }
 .site-nav a:hover { color: var(--ink); }
-.account-login { height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: var(--r-btn); border: 1px solid var(--line); font-size: 14px; line-height: 20px; text-decoration: none; color: inherit; }
+.account-login { height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: var(--r-btn); background: var(--red); color: var(--on-red); font-size: 14px; line-height: 20px; text-decoration: none; }
 .account-menu { right: 0; left: auto; width: 200px; }
 
 /* ---- 작품 검색 ---- */
@@ -49,7 +45,7 @@
 .sec-title p { margin: 4px 0 0; color: var(--mute); font-size: 14px; line-height: 20px; }
 .map-title { font-size: 16px; line-height: 24px; }
 .map-tags { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.badge.accent, .pill.accent { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.badge.accent, .pill.accent { background: var(--red); color: var(--on-red); border-color: var(--red); }
 .initial { width: 24px; height: 24px; border-radius: var(--r-btn); display: inline-grid; place-items: center; background: var(--photo); color: var(--badge-ink); font-size: 12px; line-height: 16px; flex: none; }
 
 /* ---- 내 관계도 ---- */
@@ -110,8 +106,9 @@
   /* 줄이 바뀌어도 왼쪽 선에서 시작하게 */
   .work-rows .push { margin-left: 0; }
   .work-rows .count { min-width: 0; text-align: left; }
-  /* 줄이 바뀌면 메뉴 글자가 앱 이름과 같은 선에 서게 */
-  .site-nav { margin-left: -12px; }
+  /* 첫 줄은 앱 이름과 단추, 둘째 줄은 메뉴. 메뉴 글자는 앱 이름과 같은 선에 선다 */
+  .site-head .head-actions { margin-left: auto; }
+  .site-nav { order: 1; flex-basis: 100%; margin-left: -12px; }
 }
 
 /* ---- 받은 초대·참여 중·로그인 안내 (정책 11장) ---- */
