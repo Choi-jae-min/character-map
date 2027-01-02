@@ -123,7 +123,7 @@ function SnapshotPicker(p: Props & { work: MapDetail; snap: SnapshotInfo }) {
   return (
     <div className="snap" ref={box}>
       <button type="button" className="pill" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        {snapLabel(p.snap)} <ChevronIcon />
+        {snapLabel(p.snap)} <ChevronIcon size={16} />
       </button>
       {open && (
         <div className="snap-menu">

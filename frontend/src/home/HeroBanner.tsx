@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { NextIcon, PrevIcon } from '../components/icons'
 import { HeroCast } from './HeroCast'
 
 interface Props {
@@ -29,12 +30,6 @@ const SLIDES = [
     figure: '/covers/s08-v1.webp',
   },
 ] as const
-
-const Arrow = ({ d }: { d: string }) => (
-  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-    <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
 
 /** 홈 큰 배너 3장 (디자인 14장). 저절로 넘어가지 않고, 화살표로만 넘긴다. */
 export function HeroBanner({ onStart }: Props) {
@@ -77,10 +72,10 @@ export function HeroBanner({ onStart }: Props) {
         </span>
       </div>
       <button type="button" className="hero-arrow prev" aria-label="이전 배너" onClick={() => go(-1)}>
-        <Arrow d="M15 5l-7 7 7 7" />
+        <PrevIcon />
       </button>
       <button type="button" className="hero-arrow next" aria-label="다음 배너" onClick={() => go(1)}>
-        <Arrow d="M9 5l7 7-7 7" />
+        <NextIcon />
       </button>
     </section>
   )

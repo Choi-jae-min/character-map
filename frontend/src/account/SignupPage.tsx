@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, call } from '../api'
 import { Link } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 import { useSession } from './session'
 
 const NAME = /^[a-z0-9_]{4,20}$/
@@ -102,9 +102,9 @@ export function SignupPage() {
           </span>
         </label>
         {error?.field === 'form' && (
-          <p className="field-error" role="alert">
+          <FieldError>
             {error.text}
-          </p>
+          </FieldError>
         )}
         <button type="submit" className="primary" disabled={busy || !ok}>
           {busy ? '가입 중…' : '가입하기'}

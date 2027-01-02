@@ -16,7 +16,7 @@ function describe(x: any, deleting = false): string {
   if (deleting) return '지우기'
   if (x.label !== undefined && x.a !== undefined) {
     const tag = x.status === 'secret' ? ' (비밀)' : x.status === 'ended' ? ' (끝남)' : ''
-    return `${x.starred ? '★ ' : ''}${x.a} ${ARROW[x.kind as keyof typeof ARROW] ?? '→'} ${x.b} : ${x.label}${tag}`
+    return `${x.starred ? '[주요] ' : ''}${x.a} ${ARROW[x.kind as keyof typeof ARROW] ?? '→'} ${x.b} : ${x.label}${tag}`
   }
   const parts = [x.name, x.description, x.badges, x.label, x.episode != null ? `${x.episode}화` : null].filter(Boolean)
   return parts.length ? parts.join(' · ') : '(바뀐 내용)'

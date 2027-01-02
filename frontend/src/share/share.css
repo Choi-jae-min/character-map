@@ -1,56 +1,42 @@
 /* 공유·확인 창 (docs/DESIGN.md 15장) */
-dialog.modal { width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); padding: 22px; box-shadow: var(--shadow); }
+dialog.modal { width: min(520px, 92vw); max-height: 90vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--ink); padding: 24px; box-shadow: var(--shadow); }
 dialog.modal::backdrop { background: rgb(0 0 0 / 0.45); }
-dialog.modal h2 { margin: 0 0 12px; font: 700 22px/1.3 var(--font-title); }
-dialog.modal h3 { margin: 0 0 8px; font-size: 15px; }
-dialog.modal p { line-height: 1.6; }
+dialog.modal h2 { margin: 0 0 12px; font-family: var(--font-title); font-size: 24px; line-height: 32px; }
+dialog.modal h3 { margin: 0; }
+dialog.modal p { margin: 0; }
 dialog.modal .edit-actions { margin-top: 16px; }
-dialog.modal .edit-actions a { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
-.gate-snap { margin: 0 0 8px; }
-.gate-text { font-size: 17px; }
-.share-sec { padding: 14px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.share-sec .segment { align-self: flex-start; }
+.gate-text { margin-top: 12px !important; color: var(--mute); }
+.gate-text b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 20px; line-height: 28px; }
+.share-sec { padding: 16px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .share-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
 .share-list .push { margin-left: auto; }
-.share-invite { display: flex; flex-direction: column; gap: 6px; }
+.share-invite { display: flex; flex-direction: column; gap: 8px; }
+.share-invite > label { font-size: 14px; line-height: 20px; color: var(--mute); }
 .share-invite > div { display: flex; gap: 8px; }
-.share-invite input { flex: 1; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; }
-.share-note { padding: 10px 12px; border-radius: 10px; background: var(--panel); }
-.share-confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px; border-radius: 10px; border: 2px solid var(--ink); }
-.share-confirm p { margin: 0; flex-basis: 100%; }
-.outline { height: 40px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--ink); background: transparent; color: var(--ink); font-weight: 700; }
-.hidden-band { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 90%; padding: 10px 16px; border-radius: 12px; border: 2px solid var(--ink); background: var(--card); box-shadow: var(--shadow); }
-.view-panel { display: flex; flex-direction: column; gap: 12px; }
+.share-invite input { flex: 1; height: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.share-note { padding: 12px; border-radius: var(--r-card); background: var(--panel); font-size: 14px; line-height: 20px; }
+.share-confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px 8px; padding: 12px; border-radius: var(--r-card); border: 2px solid var(--ink); }
+.share-confirm p { flex-basis: 100%; }
+.hidden-band { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 90%; padding: 12px 16px; border-radius: var(--r-card); border: 2px solid var(--ink); background: var(--card); box-shadow: var(--shadow); font-size: 14px; line-height: 20px; }
+.view-panel { display: flex; flex-direction: column; gap: 16px; }
+.view-panel p { margin: 0; }
 .view-panel ul { list-style: none; margin: 0; padding: 0; }
-.view-panel li { padding: 8px 4px; border-bottom: 1px solid var(--line); }
-.view-note { padding: 10px 12px; border-radius: 10px; background: var(--panel); font-size: 14px; }
-.share-sec .segment { display: flex; gap: 4px; padding: 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
-.share-sec .segment button { height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: transparent; color: var(--mute); font-weight: 500; }
+.view-panel li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.view-panel .view-note { padding: 12px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); color: var(--mute); font-size: 14px; line-height: 20px; }
+.view-note b, .view-note a { color: var(--ink); }
+.share-sec .segment { align-self: flex-start; display: flex; gap: 8px; }
+.share-sec .segment button { height: 40px; padding: 0 16px; border-radius: var(--r-btn); border: 0; background: var(--panel); color: var(--ink); }
 .share-sec .segment button[aria-checked='true'] { background: var(--ink); color: var(--bg); }
 .share-sec .segment button:disabled { cursor: default; }
 .share-sec > button { align-self: flex-start; }
 
 /* 충돌 창: 두 값을 위아래로 */
-.conflict {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 16px;
-}
-.conflict dt {
-  font-size: 12px;
-  color: var(--mute);
-}
-.conflict dd {
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--soft, rgba(127, 127, 127, 0.08));
-  word-break: break-all;
-}
+.conflict { display: grid; gap: 4px; margin: 8px 0 16px; }
+.conflict dt { font-size: 14px; line-height: 20px; color: var(--mute); }
+.conflict dd { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--r-card); background: var(--panel); word-break: break-all; }
 /* 운영자 강제 삭제 칸 (정책 16장) */
-.admin-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 14px; border: 1px dashed var(--danger); border-radius: 12px; }
-.admin-panel h2 { margin: 0; font-size: 15px; }
+.admin-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px dashed var(--danger); border-radius: var(--r-card); }
 .admin-panel label { display: flex; flex-direction: column; gap: 4px; }
-.admin-panel select, .admin-panel textarea { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
-.admin-panel button.danger { color: var(--danger); border-color: var(--danger); }
+.admin-panel p { margin: 0; font-size: 14px; line-height: 20px; }
+.admin-panel select, .admin-panel textarea { padding: 8px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }

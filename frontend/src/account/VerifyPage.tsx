@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { call } from '../api'
 import { Link } from '../router'
-import { AuthCard, Field, errText } from './AuthCard'
+import { AuthCard, Field, errText, FieldError } from './AuthCard'
 
 // 토큰은 한 번만 쓸 수 있어서, 개발 모드에서 효과가 두 번 돌아도 한 번만 보낸다
 const sent = new Map<string, Promise<unknown>>()
@@ -35,9 +35,9 @@ export function VerifyPage() {
       )}
       {state === 'fail' && (
         <>
-          <p className="field-error" role="alert">
+          <FieldError>
             {error}
-          </p>
+          </FieldError>
           <Resend inline />
         </>
       )}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { Link, mapPath, navigate } from '../router'
-import { AuthCard, errText } from './AuthCard'
+import { AuthCard, errText, FieldError } from './AuthCard'
 import { loginPath, useSession } from './session'
 
 export interface InviteCard {
@@ -75,9 +75,9 @@ export function InvitePage({ id }: { id: number }) {
       )}
       {declined && <p role="status">초대를 거절했어요.</p>}
       {error && (
-        <p className="field-error" role="alert">
+        <FieldError>
           {error}
-        </p>
+        </FieldError>
       )}
       <div className="auth-links">
         <Link to="/">홈으로</Link>

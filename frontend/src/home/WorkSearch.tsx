@@ -1,3 +1,4 @@
+import { CloseIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { api, createWorkAndMap } from '../api'
 import { ETC, genreOptions } from '../genres'
@@ -64,10 +65,7 @@ export function WorkSearch({ works, inputRef }: Props) {
           작품 이름
         </label>
         <div className="search-box">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
-            <path d="M16 16l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
+          <SearchIcon />
           <input
             id="work-q"
             ref={inputRef}
@@ -80,6 +78,11 @@ export function WorkSearch({ works, inputRef }: Props) {
             }}
             placeholder="작품 이름으로 찾기"
           />
+          {q && (
+            <button type="button" className="search-clear" aria-label="검색어 지우기" onClick={() => (setQ(''), inputRef.current?.focus())}>
+              <CloseIcon />
+            </button>
+          )}
         </div>
         <button type="submit" className="primary search-go">
           찾기
@@ -116,7 +119,7 @@ export function WorkSearch({ works, inputRef }: Props) {
                 ))}
               </datalist>
               <button type="button" onClick={create} disabled={busy}>
-                + "{key}"(으)로 새 작품 만들기{!user && ' (로그인 필요)'}
+                <PlusIcon />"{key}"(으)로 새 작품 만들기{!user && ' (로그인 필요)'}
               </button>
             </li>
           )}

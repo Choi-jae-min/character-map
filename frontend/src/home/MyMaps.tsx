@@ -1,3 +1,4 @@
+import { PlusIcon } from '../components/icons'
 import { MapThumb } from '../components/MapThumb'
 import type { Mode } from '../palette'
 import { Link, mapPath } from '../router'
@@ -50,12 +51,9 @@ export function MyMaps({ data, mode, onNew }: { data: HomeData | null; mode: Mod
           ))}
           {onNew && (
             <button type="button" className="map-card map-new" onClick={onNew}>
-              <span className="plus" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24">
-                  <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </span>
-              <b>새 관계도</b>
+              <b>
+                <PlusIcon />새 관계도
+              </b>
               <span className="small">작품을 찾는 것부터 시작해요</span>
             </button>
           )}

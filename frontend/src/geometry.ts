@@ -30,12 +30,12 @@ type Rect = { l: number; t: number; r: number; b: number }
 
 const ARROW_LEN = 14
 const ARROW_HALF = 7
-export const LABEL_H = 26
+export const LABEL_H = 28
 const LABEL_GAP = 4
 
-/** 이름표 너비 대략값 (13px 굵은 글씨, 앞에 색 점) */
+/** 이름표 너비 대략값 (14px 글씨, 앞에 색 점) */
 export function labelWidth(text: string) {
-  return [...text].length * 13 + 38
+  return [...text].length * 14 + 40
 }
 
 const center = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
