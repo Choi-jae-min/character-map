@@ -2,12 +2,17 @@
 :root,
 .theme-light {
   color-scheme: light;
-  --bg: #fbfbfc;
-  --panel: #f4f4f6;
-  --ink: #16161a;
-  --mute: #5d5f69;
-  --line: #e3e4e9;
+  --bg: #ffffff;
+  --panel: #f1f1f4;
+  --ink: #17171b;
+  --mute: #5f606a;
+  --line: #e4e4e9;
   --card: #ffffff;
+  --side: #f6f6f8;
+  /* 강조색은 빨강 하나: 주요 단추 바탕(위 글자는 --on-red)과 빨간 글자 */
+  --red: #d92540;
+  --on-red: #ffffff;
+  --red-text: #c41c36;
   --focus: #3b82f6;
   --grid: #f0f1f5;
   --grid-major: #e3e6ec;
@@ -23,35 +28,38 @@
   /* 굵기는 앱 전체에 하나. 위계는 크기와 색으로 만든다 (0장) */
   --weight: 500;
 
-  /* 글꼴은 아직 정하지 않았다 (2장). 바꿀 때는 이 두 줄만 고친다. */
-  --font-title: 'Gowun Batang', serif;
-  --font-body: 'Noto Sans KR', system-ui, sans-serif;
+  /* 글꼴은 앱 전체에 Pretendard 하나 (2장). 불러오기는 main.tsx. 바꿀 때는 이 두 줄만 고친다. */
+  --font-body: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif;
+  --font-title: var(--font-body);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0f1014;
-  --panel: #15171d;
-  --ink: #ececf1;
-  --mute: #a3a6b1;
-  --line: #2a2d37;
-  --card: #1d2029;
+  --bg: #111113;
+  --panel: #232327;
+  --ink: #f3f3f5;
+  --mute: #a3a3ad;
+  --line: #2b2b31;
+  --card: #1b1b1f;
+  --side: #08080a;
+  --red-text: #ff7385;
   --grid: #171a21;
   --grid-major: #1f232c;
-  --photo: #262a34;
-  --badge-bg: #2a2e3a;
-  --badge-ink: #c9ccd6;
+  --photo: #2b2b31;
+  --badge-bg: #2b2b31;
+  --badge-ink: #c9c9d1;
   --danger: #eb6263;
   --shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 22px rgb(0 0 0 / 0.45);
 }
 /* 내보내기는 어두운 모드에서도 밝은 색으로 (11장) */
 :root[data-theme='dark'] .theme-light {
   color-scheme: light;
-  --bg: #fbfbfc;
-  --panel: #f4f4f6;
-  --ink: #16161a;
-  --mute: #5d5f69;
-  --line: #e3e4e9;
+  --bg: #ffffff;
+  --panel: #f1f1f4;
+  --ink: #17171b;
+  --mute: #5f606a;
+  --line: #e4e4e9;
   --card: #ffffff;
+  --red-text: #c41c36;
   --grid: #f0f1f5;
   --grid-major: #e3e6ec;
   --photo: #eceef2;
@@ -85,7 +93,7 @@ input, select, textarea { border-radius: var(--r-btn); }
 
 /* ---- 머리줄 ---- */
 header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
-h1 { font-family: var(--font-title); font-size: 24px; line-height: 32px; letter-spacing: -0.02em; margin: 0; }
+h1 { font-family: var(--font-title); font-size: 20px; line-height: 28px; letter-spacing: -0.03em; margin: 0; }
 .work-title { font-size: 16px; line-height: 24px; color: inherit; text-decoration: underline dashed var(--mute) 1px; text-underline-offset: 8px; }
 .work { display: flex; align-items: center; gap: 4px; }
 .save { font-size: 14px; line-height: 20px; color: var(--mute); }
@@ -99,9 +107,9 @@ button:disabled { cursor: default; opacity: 0.6; }
 
 /* ---- 단추: 모서리 8 하나 ---- */
 .primary, .ghost, .outline, .small-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--r-btn); font-size: 14px; line-height: 20px; white-space: nowrap; text-decoration: none; }
-.primary { height: 44px; padding: 0 16px; border: 0; background: var(--ink); color: var(--bg); }
+.primary { height: 44px; padding: 0 16px; border: 0; background: var(--red); color: var(--on-red); }
 .primary:disabled { opacity: 1; background: var(--panel); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); }
-.square { width: 44px; height: 44px; padding: 0; border-radius: var(--r-btn); border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; }
+.square { width: 44px; height: 44px; padding: 0; border-radius: var(--r-btn); border: 0; background: var(--panel); display: grid; place-items: center; }
 .ghost { height: 44px; padding: 0 16px; border: 1px solid var(--line); background: transparent; color: inherit; }
 .ghost.danger { color: var(--danger); border-color: var(--danger); }
 .outline { height: 44px; padding: 0 16px; border: 2px solid var(--ink); background: transparent; color: var(--ink); }
@@ -165,8 +173,8 @@ main .react-flow { background: transparent; --xy-background-color: transparent; 
 .thumb .letter { font-family: var(--font-title); font-size: 20px; line-height: 28px; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .person .who { display: flex; flex-direction: column; gap: 4px; }
-.person .name { font-size: 16px; line-height: 20px; white-space: nowrap; }
-.person.main .name { font-size: 20px; line-height: 24px; }
+.person .name { font-size: 16px; line-height: 24px; white-space: nowrap; }
+.person.main .name { font-size: 20px; line-height: 28px; }
 .chips { display: flex; gap: 4px; align-items: center; }
 .badge, .aff-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: var(--r-btn); border: 0; font-size: 12px; line-height: 16px; color: var(--badge-ink); white-space: nowrap; }
 .badge { background: var(--badge-bg); }
@@ -263,7 +271,7 @@ h2 { font-size: 20px; line-height: 28px; margin: 0; }
 dialog.bulk { width: min(640px, 92vw); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--ink); padding: 24px; box-shadow: var(--shadow); }
 dialog.bulk::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog.bulk h2 { margin-bottom: 8px; }
-dialog.bulk textarea { width: 100%; min-height: 320px; resize: vertical; line-height: 28px; background: var(--bg); border: 1px solid var(--line); padding: 12px; margin-bottom: 12px; }
+dialog.bulk textarea { width: 100%; min-height: 320px; resize: vertical; background: var(--bg); border: 1px solid var(--line); padding: 12px; margin-bottom: 12px; }
 
 /* ---- 내보낸 이미지 (11장) ---- */
 .export { background: var(--bg); color: var(--ink); font: var(--weight) 16px/24px var(--font-body); }
